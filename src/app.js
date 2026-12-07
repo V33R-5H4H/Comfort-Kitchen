@@ -55,22 +55,47 @@
     return null;
   }
 
+  function encodeB64(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodeB64(str) {
+    const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
   function applyUrlHash() {
     const h = window.location.hash.replace(/^#/, '');
     if (!h) return;
     const [viewPart, queryPart] = h.split('?');
-    if (getAllViews().some(v => v.id === viewPart)) state.view = viewPart;
-    if (queryPart && state.selections[viewPart]) {
+    if (queryPart) {
       const params = new URLSearchParams(queryPart);
-      params.forEach((val, key) => {
-        if (key === 'scale') {
-          const sc = parseFloat(val);
-          if ([0.5, 1, 2, 3].includes(sc)) state.scales[viewPart] = sc;
-        } else if (key in state.selections[viewPart]) {
-          state.selections[viewPart][key] = val;
-        }
-      });
+      if (params.has('cr')) {
+        try {
+          const shared = decodeB64(params.get('cr'));
+          if (shared && shared.id && shared.title && !state.customRecipes.some(x => x.id === shared.id)) {
+            state.customRecipes.push(shared);
+          }
+        } catch (e) {}
+      }
+      if (state.selections[viewPart]) {
+        params.forEach((val, key) => {
+          if (key === 'scale') {
+            const sc = parseFloat(val);
+            if (Number.isFinite(sc) && sc >= 0.25 && sc <= 10) state.scales[viewPart] = sc;
+          } else if (key in state.selections[viewPart]) {
+            state.selections[viewPart][key] = val;
+          }
+        });
+      }
     }
+    if (getAllViews().some(v => v.id === viewPart)) state.view = viewPart;
   }
   applyUrlHash();
 
@@ -84,6 +109,14 @@
       });
       const qs = params.toString();
       if (qs) hash += '?' + qs;
+    } else {
+      const cr = state.customRecipes.find(x => x.id === state.view);
+      if (cr) {
+        try {
+          const enc = encodeB64(cr);
+          if (enc.length < 2400) hash += '?cr=' + enc;
+        } catch (e) {}
+      }
     }
     try { history.replaceState(null, '', hash); } catch (e) {}
   }
@@ -99,8 +132,32 @@
     }
   }
 
-  let wakeLockObj = null, toastTimeout = null, lastUndoSnapshot = null;
+  const BASE_TITLE = document.title;
+  let wakeLockObj = null, toastTimeout = null, lastUndoSnapshot = null, alertTimerId = null;
   let flashedStepIds = new Set(), cookModeOpen = false, cookStepIndex = 0;
+  const dialogReturnFocus = new WeakMap();
+
+  function announce(msg) {
+    const el = document.getElementById('sr-announce');
+    if (el) { el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 20); }
+  }
+
+  function openDialog(el, focusEl) {
+    if (!el) return;
+    if (!el.classList.contains('open')) dialogReturnFocus.set(el, document.activeElement);
+    el.classList.add('open');
+    setTimeout(() => {
+      const target = focusEl || el.querySelector('input:not([type="hidden"]), button:not([disabled]), select, textarea');
+      if (target && target.focus) target.focus();
+    }, 20);
+  }
+
+  function closeDialog(el) {
+    if (!el || !el.classList.contains('open')) return;
+    el.classList.remove('open');
+    const prev = dialogReturnFocus.get(el);
+    if (prev && prev.focus && document.contains(prev)) prev.focus();
+  }
 
   function showToast(msg, withUndo) {
     const el = document.getElementById('toast');
@@ -169,7 +226,9 @@
     vibrate(15);
     saveState();
     renderAll();
-    showToast(refreshed.length ? `Swapped to ${labelText} · ${refreshed.length} step(s) refreshed.` : `Adapted: ${labelText}`);
+    const swapMsg = refreshed.length ? `Swapped to ${labelText} · ${refreshed.length} step(s) refreshed.` : `Adapted: ${labelText}`;
+    showToast(swapMsg);
+    announce(swapMsg);
   }
 
   // Combined Shopping List Modal
@@ -183,6 +242,44 @@
     if (/onion|garlic|chili|chilli|jalape|capsicum|pepper|apple|pear|banana|watermelon|cucumber|lime|lemon|mosambi|orange|cranberr|mint|basil|coriander|ginger|potato/.test(t)) return 'Produce & Herbs';
     if (/flour|maida|cornstarch|sugar|salt|oregano|paprika|cinnamon|cardamom|vanilla|pasta|sauce|oil|mayo|mix|bread|ice/.test(t)) return 'Pantry & Bakery';
     return 'Other';
+  }
+
+  function parseQtyNumber(raw) {
+    const s = raw.trim();
+    const frac = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+    if (frac) return Number(frac[1]) + Number(frac[2]) / Number(frac[3]);
+    const pureFrac = s.match(/^(\d+)\/(\d+)$/);
+    if (pureFrac) return Number(pureFrac[1]) / Number(pureFrac[2]);
+    const num = parseFloat(s);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  function sumQtyStrings(qtys) {
+    if (qtys.length <= 1) return qtys[0] || '';
+    if (qtys.some(q => q.includes(' / '))) {
+      const halves = qtys.map(q => q.split(' / ').map(s => s.trim()));
+      if (halves.every(h => h.length === 2)) {
+        return `${sumQtyStrings(halves.map(h => h[0]))} / ${sumQtyStrings(halves.map(h => h[1]))}`;
+      }
+      return qtys.join(' + ');
+    }
+    const groups = new Map();
+    const fallback = [];
+    qtys.forEach(q => {
+      const m = q.trim().match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*(.*)$/);
+      if (!m) { fallback.push(q); return; }
+      const val = parseQtyNumber(m[1]);
+      if (val === null) { fallback.push(q); return; }
+      const unit = m[2].trim().toLowerCase().replace(/s$/, '');
+      if (!groups.has(unit)) groups.set(unit, { sum: 0, displayUnit: m[2].trim() });
+      groups.get(unit).sum += val;
+    });
+    const out = [];
+    groups.forEach(g => {
+      const rounded = Math.round(g.sum * 100) / 100;
+      out.push(g.displayUnit ? `${rounded} ${g.displayUnit}` : String(rounded));
+    });
+    return [...out, ...fallback].join(' + ');
   }
 
   function buildConsolidatedShopItems() {
@@ -210,7 +307,7 @@
         }
       });
     });
-    return Array.from(map.values());
+    return Array.from(map.values()).map(it => Object.assign(it, { totalQty: sumQtyStrings(it.qtys) }));
   }
 
   function renderShoppingModal() {
@@ -232,7 +329,7 @@
       listHtml.push(`<li class="shop-group-label" style="cursor:default;">${aisle} (${group.length})</li>`);
       group.forEach(it => {
         const ck = !!state.shopChecked[it.key];
-        const qtyStr = it.qtys.join(' + ');
+        const qtyStr = it.totalQty || it.qtys.join(' + ');
         listHtml.push(`<li class="${ck ? 'checked' : ''}" data-shop-chk="${it.key}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${escapeHtml(qtyStr)}</span>${escapeHtml(it.text)} <span style="font-size:0.74rem;color:var(--text-secondary);">(${escapeHtml(it.froms.join(', '))})</span></span></li>`);
       });
     });
@@ -259,9 +356,9 @@
     });
   }
 
-  document.getElementById('shopping-btn').addEventListener('click', () => { renderShoppingModal(); shopModal.classList.add('open'); });
-  document.getElementById('shop-close').addEventListener('click', () => shopModal.classList.remove('open'));
-  shopModal.addEventListener('click', (e) => { if (e.target === shopModal) shopModal.classList.remove('open'); });
+  document.getElementById('shopping-btn').addEventListener('click', () => { renderShoppingModal(); openDialog(shopModal); });
+  document.getElementById('shop-close').addEventListener('click', () => closeDialog(shopModal));
+  shopModal.addEventListener('click', (e) => { if (e.target === shopModal) closeDialog(shopModal); });
   document.getElementById('shop-all').addEventListener('click', () => {
     const allRecs = [
       ...BUILTIN_VIEWS.filter(v => v.id !== 'hub' && v.id !== 'ref').map(v => v.id),
@@ -271,9 +368,10 @@
     saveState(); renderShoppingModal();
   });
   document.getElementById('shop-clear-chk').addEventListener('click', () => {
+    lastUndoSnapshot = JSON.stringify(state);
     state.shopChecked = {};
     saveState(); renderShoppingModal();
-    showToast('Shopping checkboxes cleared.');
+    showToast('Shopping checkboxes cleared.', true);
   });
   document.getElementById('shop-copy').addEventListener('click', async () => {
     const items = buildConsolidatedShopItems();
@@ -284,7 +382,7 @@
       const group = items.filter(it => it.aisle === aisle);
       if (!group.length) return;
       lines.push(`\n*${aisle}*`);
-      group.forEach(it => lines.push(`- [ ] ${it.qtys.join(' + ')} ${it.text}`));
+      group.forEach(it => lines.push(`- [ ] ${it.totalQty || it.qtys.join(' + ')} ${it.text}`));
     });
     try { await navigator.clipboard.writeText(lines.join('\n').trim()); showToast('Consolidated shopping list copied!'); }
     catch (e) { showToast('Clipboard unavailable.'); }
@@ -310,14 +408,14 @@
         state.checks[id] = cb.checked; vibrate(8); saveState(); renderAll();
       });
     });
-    ingPeekModal.classList.add('open');
+    openDialog(ingPeekModal);
   }
-  document.getElementById('ing-peek-close').addEventListener('click', () => ingPeekModal.classList.remove('open'));
-  ingPeekModal.addEventListener('click', (e) => { if (e.target === ingPeekModal) ingPeekModal.classList.remove('open'); });
+  document.getElementById('ing-peek-close').addEventListener('click', () => closeDialog(ingPeekModal));
+  ingPeekModal.addEventListener('click', (e) => { if (e.target === ingPeekModal) closeDialog(ingPeekModal); });
   document.getElementById('mob-ings').addEventListener('click', openIngPeek);
   document.getElementById('mob-hub').addEventListener('click', () => switchView('hub'));
   document.getElementById('mob-cook').addEventListener('click', openCookMode);
-  document.getElementById('mob-shop').addEventListener('click', () => { renderShoppingModal(); shopModal.classList.add('open'); });
+  document.getElementById('mob-shop').addEventListener('click', () => { renderShoppingModal(); openDialog(shopModal); });
   document.getElementById('mob-manage').addEventListener('click', () => openManagerModal(null));
 
   const cookStage = document.getElementById('cook-stage');
@@ -343,7 +441,9 @@
   }
   if (!('wakeLock' in navigator)) {
     const ow = document.getElementById('opt-wake');
+    const cw = document.getElementById('cook-wake-btn');
     if (ow) ow.style.display = 'none';
+    if (cw) cw.style.display = 'none';
   }
   if (!('vibrate' in navigator)) {
     const oh = document.getElementById('opt-haptics');
@@ -420,13 +520,13 @@
     const firstUndone = steps.findIndex(x => !state.steps[x.sid]);
     cookStepIndex = firstUndone >= 0 ? firstUndone : 0;
     cookModeOpen = true;
-    document.getElementById('cook-overlay').classList.add('open');
+    openDialog(document.getElementById('cook-overlay'), document.getElementById('cook-next'));
     renderCookOverlay();
   }
 
   function closeCookMode() {
     cookModeOpen = false;
-    document.getElementById('cook-overlay').classList.remove('open');
+    closeDialog(document.getElementById('cook-overlay'));
     renderAll();
   }
 
@@ -577,7 +677,12 @@
     vibrate(14);
     if (t.done || t.remainingMs <= 0) { t.remainingMs = t.totalSec * 1000; t.done = false; }
     if (t.running) { t.remainingMs = Math.max(0, t.endAt - Date.now()); t.running = false; t.endAt = null; }
-    else { t.running = true; t.done = false; t.endAt = Date.now() + t.remainingMs; }
+    else {
+      t.running = true; t.done = false; t.endAt = Date.now() + t.remainingMs;
+      if ('Notification' in window && Notification.permission === 'default') {
+        try { Notification.requestPermission().catch(() => {}); } catch (e) {}
+      }
+    }
     saveState(); renderTimerDOM(t);
   }
 
@@ -715,10 +820,14 @@
             <div class="hero-visual">${r.heroSvg}</div>
           </div>
           <div class="rolodex-controls">
-            <button type="button" class="icon-btn" id="rolodex-prev">← Prev</button>
-            <span class="rolodex-counter">Card ${rolodexIdx + 1} of ${cards.length}</span>
-            <span class="rolodex-wheel-hint">Scroll wheel or swipe</span>
-            <button type="button" class="icon-btn" id="rolodex-next">Next →</button>
+            <div style="display:flex;align-items:center;gap:0.65rem;">
+              <span class="rolodex-counter">Card ${rolodexIdx + 1} of ${cards.length}</span>
+              <span class="rolodex-wheel-hint">Scroll wheel or swipe</span>
+            </div>
+            <div class="rolodex-nav-btns">
+              <button type="button" class="rolodex-circle-btn" id="rolodex-prev" title="Previous Recipe" aria-label="Previous Recipe">←</button>
+              <button type="button" class="rolodex-circle-btn" id="rolodex-next" title="Next Recipe" aria-label="Next Recipe">→</button>
+            </div>
           </div>
         </article>
       `;
@@ -763,6 +872,15 @@
     const waffleAvg = Math.round(waffleIds.reduce((a, id) => a + calcRecipeProgress(id).pct, 0) / waffleIds.length);
     const savArc = Math.round((savoryAvg / 100) * 94);
     const wafArc = Math.round((waffleAvg / 100) * 94);
+    const sparkPcts = allIds.map(id => calcRecipeProgress(id).pct);
+    const sparkPts = sparkPcts.map((pct, i) => {
+      const x = Math.round(6 + (i / Math.max(1, sparkPcts.length - 1)) * 168);
+      const y = Math.round(36 - (pct / 100) * 26);
+      return [x, y];
+    });
+    const sparkD = sparkPts.length ? sparkPts.map((pt, i) => (i === 0 ? `M${pt[0]} ${pt[1]}` : `L${pt[0]} ${pt[1]}`)).join(' ') : 'M6 34 L174 34';
+    const focusIdx = Math.max(0, allIds.indexOf(resumeId || allIds[0]));
+    const focusPt = sparkPts[focusIdx] || [174, 34];
 
     return `
       <section class="solaris-stage">
@@ -788,9 +906,11 @@
             <div class="solaris-float-card">
               <div class="solaris-float-label">Studio Completion, %</div>
               <div class="solaris-float-val">${avgPct}</div>
-              <svg viewBox="0 0 180 42" width="100%" height="40" fill="none" style="margin-top:0.35rem;">
-                <path d="M4 34 Q 36 28, 68 32 T 128 12 T 176 28" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round"/>
-                <circle cx="128" cy="12" r="3.5" fill="#ea580c"/>
+              <svg viewBox="0 0 180 42" width="100%" height="40" fill="none" style="margin-top:0.35rem;" aria-hidden="true">
+                <line x1="6" y1="36" x2="174" y2="36" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+                <path d="${sparkD}" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                ${sparkPts.map(pt => `<circle cx="${pt[0]}" cy="${pt[1]}" r="2" fill="rgba(255,255,255,0.45)"/>`).join('')}
+                <circle cx="${focusPt[0]}" cy="${focusPt[1]}" r="3.8" fill="#ea580c"/>
               </svg>
             </div>
             <div class="solaris-float-card">
@@ -848,7 +968,7 @@
         </button>
 
         <button type="button" class="bento-tile" data-combo="r1,r3">
-          <div class="bento-tile-head"><span>Snack Night Combo</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-tile-head"><span>Snack Night Combo · Shop List</span><span class="bento-arrow">↗</span></div>
           <div class="bento-metric">2 <span class="bento-unit">dishes</span></div>
           <div class="bento-sub">Cheese Dip + Veggie Toast · Shared Amul Block</div>
           <div class="bento-scale-meta"><span>0</span><span>50</span><span>100</span></div>
@@ -856,7 +976,7 @@
         </button>
 
         <button type="button" class="bento-tile" data-combo="g1,g2,g3,g4">
-          <div class="bento-tile-head"><span>Waffle Breakfast Set</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-tile-head"><span>Waffle Breakfast Set · Shop List</span><span class="bento-arrow">↗</span></div>
           <div class="bento-split-kpis">
             <div><div class="bento-metric sm">4</div><div class="bento-gauge-lbl">Recipes</div></div>
             <div><div class="bento-metric sm">25m</div><div class="bento-gauge-lbl">Total Time</div></div>
@@ -930,8 +1050,8 @@
     }).join('');
 
     const actionBtns = r.isCustom
-      ? `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#f87171;">Delete</button>`
-      : `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
+      ? `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="hero-print-btn">Print</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#f87171;">Delete</button>`
+      : `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="hero-print-btn">Print</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
 
     return `
       <section class="editorial-hero">
@@ -959,7 +1079,14 @@
             <div class="rail-controls">
               <div class="rail-row">
                 <span class="rail-row-label">Scale</span>
-                <div class="seg-pills">${[0.5, 1, 2, 3].map(sc => `<button type="button" class="seg-btn ${scale === sc ? 'active' : ''}" data-scale="${sc}">${sc}×</button>`).join('')}</div>
+                <div class="seg-pills">
+                  ${[0.5, 1, 2, 3].map(sc => `<button type="button" class="seg-btn ${scale === sc ? 'active' : ''}" data-scale="${sc}">${sc}×</button>`).join('')}
+                  <div class="scale-stepper" aria-label="Custom batch scale">
+                    <button type="button" class="seg-btn" id="scale-dec" title="Decrease scale by 0.25x" aria-label="Decrease scale">−</button>
+                    <span class="scale-val">${scale}×</span>
+                    <button type="button" class="seg-btn" id="scale-inc" title="Increase scale by 0.25x" aria-label="Increase scale">+</button>
+                  </div>
+                </div>
               </div>
               ${!r.isCustom ? `
                 <div class="rail-row">
@@ -1013,11 +1140,11 @@
         </div>
         <div class="hero-visual">
           <svg width="124" height="124" viewBox="0 0 124 124" fill="none" class="anim-float">
-            <circle cx="62" cy="62" r="52" stroke="rgba(29,78,216,0.2)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
-            <rect x="24" y="26" width="76" height="72" rx="10" fill="#1d4ed8" opacity="0.1" stroke="#1d4ed8" stroke-width="2"/>
-            <line x1="36" y1="46" x2="88" y2="46" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" class="anim-sweep"/>
-            <line x1="36" y1="62" x2="76" y2="62" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
-            <line x1="36" y1="78" x2="66" y2="78" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="62" cy="62" r="52" stroke="rgba(234,88,12,0.35)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+            <rect x="24" y="26" width="76" height="72" rx="10" fill="#ea580c" opacity="0.14" stroke="#ea580c" stroke-width="2"/>
+            <line x1="36" y1="46" x2="88" y2="46" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" class="anim-sweep"/>
+            <line x1="36" y1="62" x2="76" y2="62" stroke="#f8fafc" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="36" y1="78" x2="66" y2="78" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
           </svg>
         </div>
       </section>
@@ -1209,7 +1336,7 @@
       state.shopPicks = b.dataset.combo.split(',');
       saveState();
       renderShoppingModal();
-      shopModal.classList.add('open');
+      openDialog(shopModal);
     }));
 
     const hubMgrBtn = document.getElementById('hub-manage-btn');
@@ -1240,6 +1367,9 @@
         catch (e) { showToast('Clipboard unavailable.'); }
       });
     }
+
+    const heroPrintBtn = document.getElementById('hero-print-btn');
+    if (heroPrintBtn) heroPrintBtn.addEventListener('click', () => window.print());
 
     const cloneBtn = document.getElementById('clone-to-custom');
     if (cloneBtn) {
@@ -1274,10 +1404,11 @@
     const delCustomBtn = document.getElementById('del-custom-recipe');
     if (delCustomBtn) {
       delCustomBtn.addEventListener('click', () => {
-        if (!confirm('Delete this custom recipe?')) return;
+        lastUndoSnapshot = JSON.stringify(state);
         state.customRecipes = state.customRecipes.filter(x => x.id !== state.view);
         switchView('hub');
-        showToast('Custom recipe deleted.');
+        showToast('Custom recipe deleted.', true);
+        announce('Custom recipe deleted');
       });
     }
 
@@ -1321,7 +1452,16 @@
     }
 
     root.querySelectorAll('[data-cfg-g]').forEach(btn => btn.addEventListener('click', () => handleIngredientSwap(state.view, btn.dataset.cfgG, btn.dataset.cfgV, btn.textContent)));
-    root.querySelectorAll('[data-scale]').forEach(btn => btn.addEventListener('click', () => { state.scales[state.view] = parseFloat(btn.dataset.scale); vibrate(10); saveState(); renderAll(); }));
+    function setRecipeScale(newScale) {
+      const clamped = Math.round(Math.min(8, Math.max(0.25, newScale)) * 100) / 100;
+      state.scales[state.view] = clamped;
+      vibrate(10); saveState(); renderAll();
+      announce(`Batch scale updated to ${clamped}x`);
+    }
+    root.querySelectorAll('[data-scale]').forEach(btn => btn.addEventListener('click', () => setRecipeScale(parseFloat(btn.dataset.scale))));
+    const sDec = document.getElementById('scale-dec'), sInc = document.getElementById('scale-inc');
+    if (sDec) sDec.addEventListener('click', () => setRecipeScale((state.scales[state.view] || 1) - 0.25));
+    if (sInc) sInc.addEventListener('click', () => setRecipeScale((state.scales[state.view] || 1) + 0.25));
     root.querySelectorAll('[data-unit]').forEach(btn => btn.addEventListener('click', () => { state.units = btn.dataset.unit; saveState(); renderAll(); }));
 
     root.querySelectorAll('li[data-chk]').forEach(li => {
@@ -1368,23 +1508,54 @@
     updateHeaderProgress();
   }
 
+  function showTimerAlert(t) {
+    alertTimerId = t.id;
+    const banner = document.getElementById('timer-alert-banner');
+    const txt = document.getElementById('timer-alert-text');
+    if (txt) txt.textContent = `Complete: ${t.label}`;
+    if (banner) banner.classList.add('open');
+    announce(`Timer complete: ${t.label}`);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('Kitchen Studio Timer', { body: `${t.label} is complete!` }); } catch (e) {}
+    }
+  }
+  const alertAddBtn = document.getElementById('timer-alert-add60');
+  const alertDismissBtn = document.getElementById('timer-alert-dismiss');
+  if (alertAddBtn) alertAddBtn.addEventListener('click', () => {
+    document.getElementById('timer-alert-banner').classList.remove('open');
+    if (alertTimerId && state.timers[alertTimerId]) {
+      const t = state.timers[alertTimerId];
+      t.remainingMs = 60000; t.totalSec = Math.max(t.totalSec, 60); t.done = false; t.running = true; t.endAt = Date.now() + 60000;
+      saveState(); renderTimerDOM(t);
+    }
+  });
+  if (alertDismissBtn) alertDismissBtn.addEventListener('click', () => {
+    document.getElementById('timer-alert-banner').classList.remove('open');
+  });
+
   // Global 250ms Drift-Free Ticker
   setInterval(() => {
     const now = Date.now(), dockChips = [];
-    let dirty = false;
+    let dirty = false, minRun = null;
     Object.values(state.timers).forEach(t => {
       if (t.running && t.endAt) {
         const rem = t.endAt - now;
         if (rem <= 0) {
           t.remainingMs = 0; t.running = false; t.endAt = null; t.done = true; dirty = true;
           playChime(); vibrate([70, 50, 70]); speakAlert(`${t.label} complete.`); showToast(`Timer complete: ${t.label}`);
-        } else { t.remainingMs = rem; }
+          showTimerAlert(t);
+        } else {
+          t.remainingMs = rem;
+          if (!minRun || rem < minRun.remainingMs) minRun = t;
+        }
         renderTimerDOM(t);
       }
       if (t.running || t.done) {
         dockChips.push(`<button type="button" class="dock-chip ${t.done ? 'done' : ''}" data-jump-tid="${t.id}" data-jump-view="${t.view}">${t.short} · ${formatMMSS(t.remainingMs)}</button>`);
       }
     });
+    const nextTitle = minRun ? `(${formatMMSS(minRun.remainingMs)}) ${minRun.short} — Kitchen Studio` : BASE_TITLE;
+    if (document.title !== nextTitle) document.title = nextTitle;
     if (dirty) saveState();
     const chipsHtml = dockChips.join('');
     if (cookModeOpen) {
@@ -1418,12 +1589,77 @@
     }
   }, 250);
 
-  // Recipe Manager Modal Wiring
+  // Recipe Manager Modal Wiring (Row Builder + Quick Paste + Duplicate-Safe Import)
   const mgrModal = document.getElementById('manager-modal');
-  let editingCustomId = null;
+  let editingCustomId = null, mgrMode = 'rows', pendingImport = null;
+
+  function addIngRow(qty, text) {
+    const row = document.createElement('div');
+    row.className = 'builder-row ing';
+    row.innerHTML = `<input class="form-input b-ing-q" placeholder="Qty (e.g. 1 cup)" value="${escapeHtml(qty || '')}" /><input class="form-input b-ing-t" placeholder="Ingredient" value="${escapeHtml(text || '')}" /><button type="button" class="builder-del" title="Remove row" aria-label="Remove ingredient">×</button>`;
+    row.querySelector('.builder-del').addEventListener('click', () => row.remove());
+    document.getElementById('mgr-ing-rows').appendChild(row);
+  }
+
+  function addStepRow(containerId, title, seconds, desc) {
+    const row = document.createElement('div');
+    row.className = 'builder-row step';
+    row.innerHTML = `<input class="form-input b-step-t" placeholder="Step title" value="${escapeHtml(title || '')}" /><input type="number" min="5" step="5" class="form-input b-step-s" placeholder="Secs" value="${seconds ? escapeHtml(String(seconds)) : '120'}" /><input class="form-input b-step-desc" placeholder="Instruction" value="${escapeHtml(desc || '')}" /><button type="button" class="builder-del" title="Remove row" aria-label="Remove step">×</button>`;
+    row.querySelector('.builder-del').addEventListener('click', () => row.remove());
+    document.getElementById(containerId).appendChild(row);
+  }
+
+  function syncRowsToTextareas() {
+    const ings = Array.from(document.querySelectorAll('#mgr-ing-rows .builder-row')).map(r => {
+      const q = r.querySelector('.b-ing-q').value.trim(), t = r.querySelector('.b-ing-t').value.trim();
+      return t ? `${q || 'To taste'} | ${t}` : '';
+    }).filter(Boolean);
+    const readSteps = (id) => Array.from(document.querySelectorAll(`#${id} .builder-row`)).map(r => {
+      const t = r.querySelector('.b-step-t').value.trim(), s = parseInt(r.querySelector('.b-step-s').value, 10) || 120, d = r.querySelector('.b-step-desc').value.trim();
+      return (t || d) ? `${t || 'Step'} | ${s} | ${d || t}` : '';
+    }).filter(Boolean);
+    document.getElementById('mgr-ings').value = ings.join('\n');
+    document.getElementById('mgr-prep').value = readSteps('mgr-prep-rows').join('\n');
+    document.getElementById('mgr-cook').value = readSteps('mgr-cook-rows').join('\n');
+  }
+
+  function syncTextareasToRows() {
+    document.getElementById('mgr-ing-rows').innerHTML = '';
+    document.getElementById('mgr-prep-rows').innerHTML = '';
+    document.getElementById('mgr-cook-rows').innerHTML = '';
+    const parseLines = (id) => document.getElementById(id).value.split('\n').map(l => l.trim()).filter(Boolean);
+    const ings = parseLines('mgr-ings');
+    if (ings.length) ings.forEach(l => { const [q, t] = l.includes('|') ? l.split('|').map(x => x.trim()) : ['To taste', l]; addIngRow(q, t); });
+    else addIngRow('', '');
+    const fillSteps = (taId, boxId) => {
+      const lines = parseLines(taId);
+      if (lines.length) lines.forEach(l => { const p = l.split('|').map(x => x.trim()); addStepRow(boxId, p[0], parseInt(p[1], 10) || 120, p[2] || p[0]); });
+      else addStepRow(boxId, '', 120, '');
+    };
+    fillSteps('mgr-prep', 'mgr-prep-rows');
+    fillSteps('mgr-cook', 'mgr-cook-rows');
+  }
+
+  function setMgrMode(mode) {
+    if (mode === mgrMode) return;
+    if (mgrMode === 'rows') syncRowsToTextareas();
+    else syncTextareasToRows();
+    mgrMode = mode;
+    document.getElementById('mgr-tab-rows').classList.toggle('active', mode === 'rows');
+    document.getElementById('mgr-tab-paste').classList.toggle('active', mode === 'paste');
+    document.getElementById('mgr-rows-wrap').style.display = mode === 'rows' ? 'flex' : 'none';
+    document.getElementById('mgr-paste-wrap').style.display = mode === 'paste' ? 'flex' : 'none';
+  }
+  document.getElementById('mgr-tab-rows').addEventListener('click', () => setMgrMode('rows'));
+  document.getElementById('mgr-tab-paste').addEventListener('click', () => setMgrMode('paste'));
+  document.getElementById('mgr-add-ing').addEventListener('click', () => addIngRow('', ''));
+  document.getElementById('mgr-add-prep').addEventListener('click', () => addStepRow('mgr-prep-rows', '', 120, ''));
+  document.getElementById('mgr-add-cook').addEventListener('click', () => addStepRow('mgr-cook-rows', '', 180, ''));
 
   function openManagerModal(editId) {
     editingCustomId = editId || null;
+    pendingImport = null;
+    document.getElementById('mgr-import-confirm').style.display = 'none';
     const saveBtn = document.getElementById('mgr-save');
     if (editingCustomId) {
       const cr = state.customRecipes.find(x => x.id === editingCustomId);
@@ -1431,7 +1667,7 @@
         document.getElementById('mgr-title').value = cr.title || '';
         document.getElementById('mgr-kicker').value = cr.kicker || '';
         document.getElementById('mgr-yield').value = cr.yieldText || '';
-        document.getElementById('mgr-accent').value = cr.accent || '#b45309';
+        document.getElementById('mgr-accent').value = cr.accent || '#f59e0b';
         document.getElementById('mgr-sub').value = cr.subtitle || '';
         document.getElementById('mgr-ings').value = (cr.ingredients || []).map(i => `${i.qty} | ${i.text}`).join('\n');
         document.getElementById('mgr-prep').value = (cr.prepSteps || []).map(s => `${s.title} | ${s.seconds} | ${s.desc}`).join('\n');
@@ -1443,14 +1679,16 @@
       ['mgr-title','mgr-kicker','mgr-yield','mgr-sub','mgr-ings','mgr-prep','mgr-cook','mgr-tip'].forEach(id => { document.getElementById(id).value = ''; });
       saveBtn.textContent = '+ Add Recipe to Studio';
     }
-    mgrModal.classList.add('open');
+    syncTextareasToRows();
+    openDialog(mgrModal, document.getElementById('mgr-title'));
   }
 
   document.getElementById('manage-btn').addEventListener('click', () => openManagerModal(null));
-  document.getElementById('mgr-close').addEventListener('click', () => mgrModal.classList.remove('open'));
-  mgrModal.addEventListener('click', (e) => { if (e.target === mgrModal) mgrModal.classList.remove('open'); });
+  document.getElementById('mgr-close').addEventListener('click', () => closeDialog(mgrModal));
+  mgrModal.addEventListener('click', (e) => { if (e.target === mgrModal) closeDialog(mgrModal); });
 
   document.getElementById('mgr-save').addEventListener('click', () => {
+    if (mgrMode === 'rows') syncRowsToTextareas();
     const title = document.getElementById('mgr-title').value.trim();
     if (!title) return showToast('Please enter a recipe title.');
     const parseLines = (txt) => txt.split('\n').map(l => l.trim()).filter(Boolean);
@@ -1481,7 +1719,7 @@
       state.customRecipes.push(payload);
     }
     ['mgr-title','mgr-kicker','mgr-yield','mgr-sub','mgr-ings','mgr-prep','mgr-cook','mgr-tip'].forEach(id => { document.getElementById(id).value = ''; });
-    mgrModal.classList.remove('open');
+    closeDialog(mgrModal);
     switchView(payload.id);
     showToast(editingCustomId ? `Updated "${title}"!` : `Added "${title}" to your Recipe Studio!`);
     editingCustomId = null;
@@ -1503,13 +1741,69 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(reader.result);
-        if (Array.isArray(parsed.customRecipes)) state.customRecipes = parsed.customRecipes;
-        if (parsed.customPresets) state.customPresets = Object.assign(state.customPresets, parsed.customPresets);
-        saveState(); renderAll(); mgrModal.classList.remove('open');
-        showToast('Imported recipes & presets!');
+        const recCount = Array.isArray(parsed.customRecipes) ? parsed.customRecipes.length : 0;
+        const presetCount = parsed.customPresets ? Object.values(parsed.customPresets).reduce((a, x) => a + (Array.isArray(x) ? x.length : 0), 0) : 0;
+        if (!recCount && !presetCount) return showToast('No recipes or presets found in backup.');
+        pendingImport = parsed;
+        document.getElementById('mgr-import-msg').textContent = `Found ${recCount} recipe(s) & ${presetCount} preset(s):`;
+        document.getElementById('mgr-import-confirm').style.display = 'flex';
       } catch (err) { showToast('Invalid JSON backup file.'); }
+      e.target.value = '';
     };
     reader.readAsText(file);
+  });
+
+  document.getElementById('mgr-import-merge').addEventListener('click', () => {
+    if (!pendingImport) return;
+    if (Array.isArray(pendingImport.customRecipes)) {
+      pendingImport.customRecipes.forEach(cr => {
+        if (!cr || !cr.title) return;
+        const idx = state.customRecipes.findIndex(x => x.id === cr.id);
+        if (idx >= 0) state.customRecipes[idx] = cr;
+        else state.customRecipes.push(cr);
+      });
+    }
+    if (pendingImport.customPresets) state.customPresets = Object.assign(state.customPresets, pendingImport.customPresets);
+    pendingImport = null; document.getElementById('mgr-import-confirm').style.display = 'none';
+    saveState(); renderAll(); closeDialog(mgrModal);
+    showToast('Merged backup into your studio!');
+  });
+
+  document.getElementById('mgr-import-replace').addEventListener('click', () => {
+    if (!pendingImport) return;
+    lastUndoSnapshot = JSON.stringify(state);
+    if (Array.isArray(pendingImport.customRecipes)) state.customRecipes = pendingImport.customRecipes;
+    if (pendingImport.customPresets) state.customPresets = Object.assign({}, pendingImport.customPresets);
+    pendingImport = null; document.getElementById('mgr-import-confirm').style.display = 'none';
+    saveState(); renderAll(); closeDialog(mgrModal);
+    showToast('Replaced collection from backup.', true);
+  });
+
+  document.getElementById('mgr-import-cancel').addEventListener('click', () => {
+    pendingImport = null;
+    document.getElementById('mgr-import-confirm').style.display = 'none';
+  });
+
+  document.getElementById('mgr-autoformat').addEventListener('click', () => {
+    const ingEl = document.getElementById('mgr-ings');
+    const prepEl = document.getElementById('mgr-prep');
+    const cookEl = document.getElementById('mgr-cook');
+    ingEl.value = ingEl.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+      if (l.includes('|')) return l;
+      const m = l.match(/^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*(?:cups?|tbsp|tsp|g|kg|ml|l|oz|lb|cloves?|slices?|cubes?|pieces?|pinch(?:es)?)?)\s+(.+)$/i);
+      return m ? `${m[1].trim()} | ${m[2].trim()}` : `To taste | ${l}`;
+    }).join('\n');
+    const fmtStepBox = (txt) => txt.split('\n').map(l => l.trim()).filter(Boolean).map((l, idx) => {
+      if (l.includes('|')) return l;
+      const minM = l.match(/(\d+)\s*(?:mins?|minutes?)/i);
+      const secM = l.match(/(\d+)\s*(?:secs?|seconds?)/i);
+      const secs = minM ? parseInt(minM[1], 10) * 60 : (secM ? parseInt(secM[1], 10) : 120);
+      const shortTitle = l.split(/[.,;:]/)[0].split(/\s+/).slice(0, 4).join(' ') || `Step ${idx + 1}`;
+      return `${shortTitle} | ${secs} | ${l}`;
+    }).join('\n');
+    prepEl.value = fmtStepBox(prepEl.value);
+    cookEl.value = fmtStepBox(cookEl.value);
+    showToast('Formatted lines to studio pipe syntax.');
   });
 
   // Header, Sidebar & Overlay Controls
@@ -1548,13 +1842,39 @@
   document.getElementById('opt-audio').addEventListener('click', () => { state.audio = !state.audio; saveState(); applyThemeAndChrome(); });
   document.getElementById('opt-theme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); });
 
-  document.getElementById('opt-wake').addEventListener('click', async () => {
+  async function toggleWakeLock() {
     const st = document.getElementById('st-wake');
+    const cw = document.getElementById('cook-wake-btn');
     if (!('wakeLock' in navigator)) return showToast('Wake Lock not supported.');
     try {
-      if (wakeLockObj) { await wakeLockObj.release(); wakeLockObj = null; st.textContent = 'OFF'; st.classList.remove('on'); }
-      else { wakeLockObj = await navigator.wakeLock.request('screen'); st.textContent = 'ON'; st.classList.add('on'); showToast('Screen will stay awake.'); }
+      if (wakeLockObj) {
+        await wakeLockObj.release();
+        wakeLockObj = null;
+        if (st) { st.textContent = 'OFF'; st.classList.remove('on'); }
+        if (cw) cw.textContent = 'Awake: OFF';
+      } else {
+        wakeLockObj = await navigator.wakeLock.request('screen');
+        if (st) { st.textContent = 'ON'; st.classList.add('on'); }
+        if (cw) cw.textContent = 'Awake: ON';
+        showToast('Screen will stay awake.');
+      }
     } catch (e) { showToast('Wake Lock unavailable.'); }
+  }
+  document.getElementById('opt-wake').addEventListener('click', toggleWakeLock);
+  const cookWakeBtn = document.getElementById('cook-wake-btn');
+  if (cookWakeBtn) cookWakeBtn.addEventListener('click', toggleWakeLock);
+
+  // Mobile Bottom Sheet swipe-down-to-close gesture
+  document.querySelectorAll('.modal-backdrop').forEach(bd => {
+    const box = bd.querySelector('.modal-box');
+    if (!box) return;
+    let sy = 0;
+    box.addEventListener('touchstart', (e) => { sy = (box.scrollTop <= 2 && e.touches.length) ? e.touches[0].clientY : 0; }, { passive: true });
+    box.addEventListener('touchend', (e) => {
+      if (!sy || !e.changedTouches.length) return;
+      if (e.changedTouches[0].clientY - sy > 85) closeDialog(bd);
+      sy = 0;
+    }, { passive: true });
   });
 
   document.getElementById('opt-share').addEventListener('click', async () => {
@@ -1573,9 +1893,15 @@
     saveState(); renderAll(); showToast('Current view reset.', true);
   });
 
+  const helpModal = document.getElementById('help-modal');
+  document.getElementById('help-btn').addEventListener('click', () => openDialog(helpModal));
+  document.getElementById('opt-help').addEventListener('click', () => { pop.classList.remove('open'); openDialog(helpModal); });
+  document.getElementById('help-close').addEventListener('click', () => closeDialog(helpModal));
+  helpModal.addEventListener('click', (e) => { if (e.target === helpModal) closeDialog(helpModal); });
+
   document.getElementById('toast-undo').addEventListener('click', () => {
     if (!lastUndoSnapshot) return;
-    Object.assign(state, JSON.parse(lastUndoSnapshot)); lastUndoSnapshot = null; saveState(); renderAll(); showToast('Reset undone.');
+    Object.assign(state, JSON.parse(lastUndoSnapshot)); lastUndoSnapshot = null; saveState(); renderAll(); showToast('Action undone.');
   });
 
   // Command Palette (Ctrl+K / /)
@@ -1586,13 +1912,29 @@
 
   function renderCmdList(query) {
     const q = (query || '').toLowerCase().trim();
-    cmdItems = [
+    const baseItems = [
       ...getAllViews().map(v => ({ label: v.label, tag: v.id === 'hub' ? 'Home' : (v.id === 'ref' ? 'Guide' : 'Recipe'), act: () => switchView(v.id) })),
       { label: 'Launch Full-Screen Cook Mode', tag: 'G', act: openCookMode },
-      { label: 'Open Combined Shopping List', tag: 'Shop', act: () => { renderShoppingModal(); shopModal.classList.add('open'); } },
+      { label: 'Open Combined Shopping List', tag: 'Shop', act: () => { renderShoppingModal(); openDialog(shopModal); } },
       { label: 'Add / Manage Custom Recipes', tag: 'Manage', act: () => openManagerModal(null) },
       { label: 'Toggle Light / Dark Theme', tag: 'D', act: () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); } }
-    ].filter(it => !q || it.label.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q));
+    ];
+    const deepItems = q ? [
+      ...getAllViews().filter(v => v.id !== 'hub' && v.id !== 'ref').flatMap(v => {
+        const r = getRecipe(v.id);
+        return r ? r.ingredients.map(i => ({ label: `${v.label} — ${i.text}`, tag: 'Ingredient', act: () => switchView(v.id) })) : [];
+      }),
+      { label: 'Cheese Emulsification, Split Fix & Low Heat Rules', tag: 'Troubleshooting', act: () => switchView('ref') },
+      { label: 'Crispy Waffle Moisture & Buttermilk Swap Guide', tag: 'Guide', act: () => switchView('ref') },
+      { label: 'Voice Commands & Keyboard Shortcuts Reference', tag: 'Shortcuts', act: () => switchView('ref') }
+    ] : [];
+    const seen = new Set();
+    cmdItems = [...baseItems, ...deepItems].filter(it => {
+      if (q && !it.label.toLowerCase().includes(q) && !it.tag.toLowerCase().includes(q)) return false;
+      if (seen.has(it.label)) return false;
+      seen.add(it.label);
+      return true;
+    });
 
     if (cmdSelIdx >= cmdItems.length) cmdSelIdx = 0;
     if (cmdSelIdx < 0) cmdSelIdx = Math.max(0, cmdItems.length - 1);
@@ -1606,7 +1948,7 @@
 
     cmdList.querySelectorAll('[data-cmd-idx]').forEach(b => b.addEventListener('click', () => {
       const item = cmdItems[parseInt(b.dataset.cmdIdx, 10)];
-      cmdModal.classList.remove('open');
+      closeDialog(cmdModal);
       if (item) item.act();
     }));
   }
@@ -1615,8 +1957,7 @@
     cmdInput.value = '';
     cmdSelIdx = 0;
     renderCmdList('');
-    cmdModal.classList.add('open');
-    setTimeout(() => cmdInput.focus(), 20);
+    openDialog(cmdModal, cmdInput);
   }
 
   document.getElementById('cmd-trigger').addEventListener('click', openCmdPalette);
@@ -1628,28 +1969,48 @@
     else if (e.key === 'Enter') {
       e.preventDefault();
       const chosen = cmdItems[cmdSelIdx];
-      cmdModal.classList.remove('open');
+      closeDialog(cmdModal);
       if (chosen) chosen.act();
     }
   });
-  cmdModal.addEventListener('click', (e) => { if (e.target === cmdModal) cmdModal.classList.remove('open'); });
+  cmdModal.addEventListener('click', (e) => { if (e.target === cmdModal) closeDialog(cmdModal); });
+
+  function getActiveDialog() {
+    const cookEl = document.getElementById('cook-overlay');
+    const order = [cmdModal, helpModal, ingPeekModal, mgrModal, shopModal, cookEl];
+    return order.find(el => el && el.classList.contains('open')) || null;
+  }
 
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      cmdModal.classList.contains('open') ? cmdModal.classList.remove('open') : openCmdPalette();
+      cmdModal.classList.contains('open') ? closeDialog(cmdModal) : openCmdPalette();
       return;
     }
+    if (e.key === 'Tab') {
+      const activeDlg = getActiveDialog();
+      if (activeDlg) {
+        const focusables = Array.from(activeDlg.querySelectorAll('button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+          .filter(el => el.offsetParent !== null);
+        if (focusables.length) {
+          const first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+    }
     if (e.key === 'Escape') {
-      if (cmdModal.classList.contains('open')) { cmdModal.classList.remove('open'); return; }
-      if (ingPeekModal.classList.contains('open')) { ingPeekModal.classList.remove('open'); return; }
+      if (cmdModal.classList.contains('open')) { closeDialog(cmdModal); return; }
+      if (helpModal.classList.contains('open')) { closeDialog(helpModal); return; }
+      if (ingPeekModal.classList.contains('open')) { closeDialog(ingPeekModal); return; }
       if (cookModeOpen) return closeCookMode();
-      if (mgrModal.classList.contains('open')) { mgrModal.classList.remove('open'); return; }
-      if (shopModal.classList.contains('open')) { shopModal.classList.remove('open'); return; }
+      if (mgrModal.classList.contains('open')) { closeDialog(mgrModal); return; }
+      if (shopModal.classList.contains('open')) { closeDialog(shopModal); return; }
       if (pop && pop.classList.contains('open')) { pop.classList.remove('open'); setBtn.setAttribute('aria-expanded', 'false'); return; }
     }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
     if (e.key === '/') { e.preventDefault(); openCmdPalette(); return; }
+    if (e.key === '?') { e.preventDefault(); helpModal.classList.contains('open') ? closeDialog(helpModal) : openDialog(helpModal); return; }
     if (e.key === 'g' || e.key === 'G') return cookModeOpen ? closeCookMode() : openCookMode();
     if (state.view === 'hub' && !cookModeOpen && !mgrModal.classList.contains('open')) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {

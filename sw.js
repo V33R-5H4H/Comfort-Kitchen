@@ -1,4 +1,4 @@
-const CACHE_NAME = 'comfort-kitchen-studio-v3';
+const CACHE_NAME = 'comfort-kitchen-studio-v6';
 const ASSETS = [
   './',
   './index.html',
