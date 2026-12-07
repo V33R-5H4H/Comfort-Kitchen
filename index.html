@@ -73,6 +73,7 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
         <span class="hide-sm" id="voice-lbl">Voice</span>
       </button>
+      <button type="button" class="icon-btn" id="voice-menu-btn" title="Voice Commands Menu">Cmds</button>
       <button type="button" class="icon-btn" id="help-btn" title="Shortcuts &amp; Quick Tips (?)" aria-label="Shortcuts &amp; Quick Tips">?</button>
       <button type="button" class="icon-btn" id="settings-btn" aria-haspopup="true" aria-expanded="false" title="Kitchen Controls &amp; Settings">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -133,7 +134,11 @@
   <div class="cook-top">
     <span class="cook-step-counter" id="cook-counter">STEP 1 OF 6</span>
     <div class="cook-prog-bar"><div class="cook-prog-fill" id="cook-prog-fill"></div></div>
-    <div style="display:flex;align-items:center;gap:0.4rem;">
+    <div class="cook-top-actions">
+      <button type="button" class="icon-btn" id="cook-read-btn" title="Read Current Step Aloud">Read Step</button>
+      <button type="button" class="icon-btn" id="cook-ings-btn" title="Quick-Peek Ingredients">Ingredients</button>
+      <button type="button" class="icon-btn" id="cook-voice-btn" title="Toggle Voice Mic">Mic</button>
+      <button type="button" class="icon-btn" id="cook-voice-menu-btn" title="Voice Commands Menu">Voice Menu</button>
       <button type="button" class="icon-btn" id="cook-wake-btn" title="Keep Screen Awake">Awake: OFF</button>
       <button type="button" class="icon-btn" id="cook-close">Exit (Esc)</button>
     </div>
@@ -343,6 +348,35 @@
       </table>
       <p style="font-size:0.78rem;color:var(--text-secondary);">Hands-Free Voice (when supported): say <em>"Start timer"</em>, <em>"Pause"</em>, <em>"Add 30"</em>, <em>"Next step"</em>, <em>"Mark done"</em>, or <em>"Exit"</em>.</p>
     </div>
+  </div>
+</div>
+
+<!-- Voice Commands Interactive Menu Modal -->
+<div class="modal-backdrop" id="voice-modal" role="dialog" aria-modal="true" aria-label="Voice Commands Menu">
+  <div class="modal-box" style="max-width:600px;">
+    <div class="panel-head" style="margin-bottom:0.2rem;">
+      <h2>Voice Commands &amp; Quick Triggers</h2>
+      <button type="button" class="icon-btn" id="voice-close">Close</button>
+    </div>
+    <div class="voice-status-bar">
+      <div>
+        <span class="panel-tag" id="voice-modal-status">Mic Idle</span>
+        <span id="voice-heard-txt" style="font-size:0.78rem;color:var(--text-secondary);margin-left:0.45rem;">Say any command below or tap a chip to run it now.</span>
+      </div>
+      <button type="button" class="icon-btn primary" id="voice-modal-toggle">Start Listening</button>
+    </div>
+    <div id="voice-cmd-grid" class="voice-cmd-grid"></div>
+  </div>
+</div>
+
+<!-- Device, Equipment & Ingredient Details / Alternatives Modal -->
+<div class="modal-backdrop" id="specs-modal" role="dialog" aria-modal="true" aria-label="Device and Ingredient Specifications">
+  <div class="modal-box" style="max-width:720px;">
+    <div class="panel-head" style="margin-bottom:0.2rem;">
+      <h2 id="specs-modal-title">Device, Equipment &amp; Ingredient Guide</h2>
+      <button type="button" class="icon-btn" id="specs-close">Close</button>
+    </div>
+    <div id="specs-modal-body" class="specs-modal-body"></div>
   </div>
 </div>
 

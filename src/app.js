@@ -1,5 +1,5 @@
 (function() {
-  const { AIDS, BUILTIN_VIEWS, RECIPE_META, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, buildBuiltinRecipe, buildCustomRecipe } = window.KITCHEN_DATA;
+  const { AIDS, BUILTIN_VIEWS, RECIPE_META, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, OPTION_DETAILS, EQUIPMENT_GUIDE, buildBuiltinRecipe, buildCustomRecipe } = window.KITCHEN_DATA;
   const STORAGE_KEY = 'comfort_kitchen_v1_state';
   const CIRCUMFERENCE = 2 * Math.PI * 29;
   let lastDockHtml = null;
@@ -35,7 +35,7 @@
 
   ['r1','r2','r3','r4','g1','g2','g3','g4'].forEach(k => {
     if (!state.scales[k]) state.scales[k] = 1;
-    if (!state.selections[k]) state.selections[k] = Object.assign({}, DEFAULT_SELECTIONS[k]);
+    state.selections[k] = Object.assign({}, DEFAULT_SELECTIONS[k], state.selections[k] || {});
     if (!state.customPresets[k]) state.customPresets[k] = [];
   });
   if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
@@ -437,7 +437,9 @@
   // Hide unsupported hardware/API controls so every visible button works
   if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
     const vb = document.getElementById('voice-btn');
+    const cvb = document.getElementById('cook-voice-btn');
     if (vb) vb.style.display = 'none';
+    if (cvb) cvb.style.display = 'none';
   }
   if (!('wakeLock' in navigator)) {
     const ow = document.getElementById('opt-wake');
@@ -454,27 +456,82 @@
   }
 
   // ---------------------------------------------------------
-  // HANDS-FREE VOICE COMMANDS
+  // HANDS-FREE VOICE COMMANDS & COMMANDS MENU
   // ---------------------------------------------------------
   let recognition = null, voiceListening = false;
+  const VOICE_COMMANDS = [
+    { group: 'Timers', items: [
+      { label: 'Start timer', say: 'start timer', phrase: 'start timer' },
+      { label: 'Pause / Stop', say: 'pause', phrase: 'pause' },
+      { label: '+30 seconds', say: 'add 30', phrase: 'add 30' },
+      { label: '+1 minute', say: 'add 1 minute', phrase: 'add 1 minute' },
+      { label: 'Reset timer', say: 'reset timer', phrase: 'reset timer' }
+    ]},
+    { group: 'Navigation & Actions', items: [
+      { label: 'Next step', say: 'next step', phrase: 'next step' },
+      { label: 'Previous step', say: 'previous', phrase: 'previous' },
+      { label: 'Mark step done', say: 'mark done', phrase: 'mark done' },
+      { label: 'Read step aloud', say: 'read step', phrase: 'read step' },
+      { label: 'Show ingredients', say: 'ingredients', phrase: 'ingredients' },
+      { label: 'Shopping list', say: 'shopping list', phrase: 'shopping list' },
+      { label: 'Exit cook mode', say: 'exit', phrase: 'exit' }
+    ]}
+  ];
+
+  function syncVoiceButtons() {
+    const btn = document.getElementById('voice-btn'), lbl = document.getElementById('voice-lbl');
+    const cBtn = document.getElementById('cook-voice-btn');
+    const mTog = document.getElementById('voice-modal-toggle'), mStat = document.getElementById('voice-modal-status');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (btn) btn.classList.toggle('mic-live', voiceListening);
+    if (lbl) lbl.textContent = voiceListening ? 'Listening' : 'Voice';
+    if (cBtn) { cBtn.classList.toggle('mic-live', voiceListening); cBtn.textContent = voiceListening ? 'Mic ON' : 'Mic'; }
+    if (mTog) mTog.textContent = voiceListening ? 'Pause Mic' : 'Start Listening';
+    if (mStat) mStat.textContent = !SpeechRec ? 'Speech API Unsupported (Tap Chips Below)' : (voiceListening ? 'Listening Live...' : 'Mic Idle');
+  }
+
+  function readStepAloud() {
+    if (!('speechSynthesis' in window)) return showToast('Read-aloud voice not supported in this browser.');
+    let title = '', body = '', verify = '';
+    if (cookModeOpen) {
+      const cur = getCurrentViewSteps()[cookStepIndex];
+      if (!cur) return;
+      title = cur.step.title; body = cur.step.desc; verify = cur.step.verify;
+    } else {
+      const ac = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)') || document.querySelector('.step-card');
+      if (!ac) return showToast('Open a recipe to read a step aloud.');
+      title = ac.querySelector('.step-title')?.textContent || '';
+      body = ac.querySelector('.step-desc')?.textContent || '';
+      verify = ac.querySelector('.verify-line span')?.textContent || '';
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(`${title}. ${body}. Verify: ${verify}`);
+      u.rate = 1.0;
+      window.speechSynthesis.speak(u);
+      showToast(`Reading: ${title}`);
+    } catch (e) {}
+  }
+
   function toggleVoiceCommands() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const btn = document.getElementById('voice-btn'), lbl = document.getElementById('voice-lbl');
-    if (!SpeechRec) return showToast('Voice commands require Chrome, Edge, or Brave on HTTPS/localhost.');
+    if (!SpeechRec) return openVoiceMenu();
     if (voiceListening && recognition) {
-      voiceListening = false; recognition.stop(); btn.classList.remove('mic-live'); lbl.textContent = 'Voice';
+      voiceListening = false; recognition.stop(); syncVoiceButtons();
       return showToast('Voice control paused.');
     }
     recognition = new SpeechRec();
     recognition.continuous = true; recognition.interimResults = false; recognition.lang = 'en-US';
     recognition.onstart = () => {
-      voiceListening = true; btn.classList.add('mic-live'); lbl.textContent = 'Listening';
-      showToast('Voice ON: Say "start timer", "pause", "next step", "mark done", or "add 30".');
+      voiceListening = true; syncVoiceButtons();
+      showToast('Voice ON: Say "start timer", "read step", "next step", or tap Cmds.');
     };
-    recognition.onerror = () => { voiceListening = false; btn.classList.remove('mic-live'); lbl.textContent = 'Voice'; };
-    recognition.onend = () => { if (voiceListening) { try { recognition.start(); } catch (e) {} } };
+    recognition.onerror = () => { voiceListening = false; syncVoiceButtons(); };
+    recognition.onend = () => { if (voiceListening) { try { recognition.start(); } catch (e) {} } syncVoiceButtons(); };
     recognition.onresult = (e) => {
       const phrase = e.results[e.results.length - 1][0].transcript.toLowerCase().trim();
+      const heard = document.getElementById('voice-heard-txt');
+      if (heard) heard.textContent = `Last heard: "${phrase}"`;
       executeVoiceCommand(phrase);
     };
     try { recognition.start(); } catch (e) { showToast('Could not start microphone.'); }
@@ -482,13 +539,21 @@
 
   function executeVoiceCommand(phrase) {
     vibrate(12);
+    if (phrase.includes('read') || phrase.includes('speak')) return readStepAloud();
+    if (phrase.includes('ingredient')) {
+      if (state.view === 'hub' || state.view === 'ref') switchView(state.lastRecipeView || 'r1');
+      return openIngPeek();
+    }
+    if (phrase.includes('shop')) { renderShoppingModal(); return openDialog(shopModal); }
     if (cookModeOpen) {
       const steps = getCurrentViewSteps(), cur = steps[cookStepIndex];
       if (!cur) return;
       if (phrase.includes('next')) { cookStepIndex = Math.min(steps.length - 1, cookStepIndex + 1); renderCookOverlay(); }
       else if (phrase.includes('back') || phrase.includes('previous')) { cookStepIndex = Math.max(0, cookStepIndex - 1); renderCookOverlay(); }
-      else if (phrase.includes('start') || phrase.includes('pause') || phrase.includes('stop')) { toggleTimer(cur.tid); renderCookOverlay(); }
+      else if (phrase.includes('reset')) { resetTimer(cur.tid); renderCookOverlay(); }
+      else if (phrase.includes('minute') || phrase.includes('60')) { addTimer30(cur.tid); addTimer30(cur.tid); renderCookOverlay(); }
       else if (phrase.includes('30') || phrase.includes('thirty')) { addTimer30(cur.tid); renderCookOverlay(); }
+      else if (phrase.includes('start') || phrase.includes('pause') || phrase.includes('stop')) { toggleTimer(cur.tid); renderCookOverlay(); }
       else if (phrase.includes('done') || phrase.includes('verify')) { document.getElementById('cook-verify').click(); }
       else if (phrase.includes('exit') || phrase.includes('close')) { closeCookMode(); }
       return;
@@ -496,9 +561,16 @@
     const activeCard = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)');
     if (!activeCard) return;
     const tm = activeCard.querySelector('.timer-module[data-tid]');
-    if ((phrase.includes('start') || phrase.includes('pause')) && tm) toggleTimer(tm.dataset.tid);
+    if (phrase.includes('reset') && tm) resetTimer(tm.dataset.tid);
+    else if ((phrase.includes('minute') || phrase.includes('60')) && tm) { addTimer30(tm.dataset.tid); addTimer30(tm.dataset.tid); }
+    else if ((phrase.includes('start') || phrase.includes('pause') || phrase.includes('stop')) && tm) toggleTimer(tm.dataset.tid);
     else if ((phrase.includes('30') || phrase.includes('thirty')) && tm) addTimer30(tm.dataset.tid);
     else if (phrase.includes('done') || phrase.includes('next')) { const btn = activeCard.querySelector('.done-btn'); if (btn) btn.click(); }
+    else if (phrase.includes('previous') || phrase.includes('back')) {
+      const cards = Array.from(document.querySelectorAll('.step-card'));
+      const idx = cards.indexOf(activeCard);
+      if (idx > 0) cards[idx - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   // ---------------------------------------------------------
@@ -553,8 +625,11 @@
       ? `<div class="cook-active-timers" id="cook-other-timers">${runningList.map(x => `<span class="dock-chip ${x.done ? 'done' : ''}">${x.short} · ${formatMMSS(x.remainingMs)}</span>`).join('')}</div>`
       : '<div class="cook-active-timers" id="cook-other-timers" style="display:none;"></div>';
 
+    const stepPillsHtml = `<div class="cook-step-pills" aria-label="Jump to step">${steps.map((x, idx) => `<button type="button" class="cook-step-pill ${idx === cookStepIndex ? 'active' : (state.steps[x.sid] ? 'done' : '')}" data-cook-jump="${idx}">${idx + 1}. ${escapeHtml(x.step.title.split(' ').slice(0, 2).join(' '))}</button>`).join('')}</div>`;
+
     document.getElementById('cook-stage').innerHTML = `
       ${otherTimersHtml}
+      ${stepPillsHtml}
       <div class="cook-stage-top"><h2>${step.title}</h2><span class="step-setting">${step.setting}</span></div>
       <p class="cook-desc">${step.desc}</p>${aidHtml}${subHtml}
       <div class="verify-line"><strong>Verify:</strong> <span>${step.verify}</span></div>
@@ -563,6 +638,7 @@
         <div class="cook-timer-btns">
           <button type="button" class="cook-big-btn primary" id="cook-t-toggle">${t.running ? 'Pause' : (t.done ? 'Restart' : 'Start Timer')}</button>
           <button type="button" class="cook-big-btn" id="cook-t-30">+30s</button>
+          <button type="button" class="cook-big-btn" id="cook-t-60">+1m</button>
           <button type="button" class="cook-big-btn" id="cook-t-rst">Reset</button>
         </div>
       </div>
@@ -573,9 +649,15 @@
     const vBtn = document.getElementById('cook-verify');
     vBtn.textContent = isDone ? '✓ Step Verified' : 'Mark Step Verified';
     vBtn.classList.toggle('ok', !isDone);
+    syncVoiceButtons();
 
+    document.querySelectorAll('[data-cook-jump]').forEach(b => b.addEventListener('click', () => {
+      cookStepIndex = parseInt(b.dataset.cookJump, 10) || 0;
+      vibrate(8); renderCookOverlay();
+    }));
     document.getElementById('cook-t-toggle').addEventListener('click', () => { toggleTimer(tid); renderCookOverlay(); });
     document.getElementById('cook-t-30').addEventListener('click', () => { addTimer30(tid); renderCookOverlay(); });
+    document.getElementById('cook-t-60').addEventListener('click', () => { addTimer30(tid); addTimer30(tid); renderCookOverlay(); });
     document.getElementById('cook-t-rst').addEventListener('click', () => { resetTimer(tid); renderCookOverlay(); });
 
     document.querySelectorAll('[data-cook-chk]').forEach(li => {
@@ -996,31 +1078,56 @@
     const cookSec = r.cookSteps.reduce((a, s) => a + s.seconds, 0);
 
     let configHtml = '';
+    const sp = r.specs || { device: { defaultDevice: 'Standard Cookware', deviceCue: '', alternatives: [] }, choices: [] };
+    const setupPillsHtml = sp.choices.map(c =>
+      `<button type="button" class="setup-pill ${c.isDefault ? '' : 'adapted'}" data-open-specs="${escapeHtml(c.key)}" title="${escapeHtml(c.spec)}">${escapeHtml(c.groupLabel)}: ${escapeHtml(c.selectedLabel)}${c.isDefault ? ' (Default)' : ' (Adapted)'}</button>`
+    ).join('');
+    const activeSetupStrip = `
+      <section class="active-setup-strip" aria-label="Active device and ingredient setup">
+        <div class="active-setup-info">
+          <div class="active-setup-device">Active Setup: ${escapeHtml(sp.device.defaultDevice)}</div>
+          <div class="active-setup-cue">${escapeHtml(sp.device.deviceCue || sp.device.whenDefault || '')}</div>
+          ${setupPillsHtml ? `<div class="active-setup-pills">${setupPillsHtml}</div>` : ''}
+        </div>
+        <button type="button" class="icon-btn" id="open-specs-strip">Devices, Alts &amp; Specs ↗</button>
+      </section>
+    `;
+
     if (!r.isCustom) {
       const sel = state.selections[vid];
       const builtinBtns = BUILTIN_PRESETS[vid].map((p, idx) => `<button type="button" class="preset-pill" data-load-builtin="${idx}">${p.name}</button>`).join('');
       const customBtns = state.customPresets[vid].map((p, idx) => `<button type="button" class="preset-pill" data-load-custom="${idx}">${p.name}<span class="preset-del" data-del-custom="${idx}" title="Delete preset">×</span></button>`).join('');
       const cfgGroups = OPTION_GROUPS[vid].map(g => {
         const dis = r.disabledGroups.includes(g.key);
+        const choiceInfo = sp.choices.find(x => x.key === g.key);
         return `
           <div class="cfg-group ${dis ? 'disabled' : ''}">
-            <div class="cfg-label"><span>${g.label}</span>${dis ? '<span>Skipped</span>' : ''}</div>
+            <div class="cfg-label"><span>${g.label}</span>${dis ? '<span>Skipped</span>' : `<span>${choiceInfo && choiceInfo.isDefault ? 'Default' : 'Adapted'}</span>`}</div>
             <div class="seg-pills">
               ${g.options.map(o => `<button type="button" class="seg-btn ${sel[g.key] === o.value ? 'active' : ''}" data-cfg-g="${g.key}" data-cfg-v="${o.value}">${o.label}</button>`).join('')}
             </div>
+            ${choiceInfo ? `<div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.42rem;line-height:1.4;">${escapeHtml(choiceInfo.spec)}</div>` : ''}
           </div>
         `;
       }).join('');
-      const impactHtml = r.impacts.length
-        ? `<div class="impact-strip has-swaps"><strong>${r.impacts.length} Active Adaptation${r.impacts.length > 1 ? 's' : ''}:</strong><ul>${r.impacts.map(i => `<li>${i}</li>`).join('')}</ul></div>`
-        : `<div class="impact-strip"><strong>Standard Base Recipe:</strong> Toggle any method or ingredient above—affected steps auto-refresh.</div>`;
+      const allDetailsList = sp.choices.filter(c => !c.skipped).map(c =>
+        `<li><strong>${escapeHtml(c.groupLabel)} — ${escapeHtml(c.selectedLabel)}:</strong> ${escapeHtml(c.spec)} <em>(${escapeHtml(c.cue)})</em></li>`
+      ).join('');
+      const impactHtml = `
+        <div class="impact-strip ${r.impacts.length ? 'has-swaps' : ''}">
+          <strong>${r.impacts.length ? `${r.impacts.length} Active Adaptation${r.impacts.length > 1 ? 's' : ''} + Device Specs:` : 'Complete Active Setup (Default &amp; Device Info):'}</strong>
+          <ul>
+            <li><strong>Primary Device:</strong> ${escapeHtml(sp.device.defaultDevice)} — ${escapeHtml(sp.device.whenDefault || sp.device.deviceCue)}</li>
+            ${allDetailsList}
+          </ul>
+        </div>`;
 
       configHtml = `
         <section class="config-bar ${state.configOpen ? 'expanded' : ''}" id="config-bar">
           <div class="config-summary" id="config-toggle">
             <div class="config-summary-left">
               <span>Adapt Method, Ingredients &amp; Saved Presets</span>
-              <span class="config-summary-meta">(${r.impacts.length ? `${r.impacts.length} active swap${r.impacts.length > 1 ? 's' : ''}` : 'all defaults'})</span>
+              <span class="config-summary-meta">(${r.impacts.length ? `${r.impacts.length} active swap${r.impacts.length > 1 ? 's' : ''}` : 'default config shown above'})</span>
             </div>
             <span class="config-summary-meta">${state.configOpen ? 'Hide ▲' : 'Edit Swaps & Presets ▼'}</span>
           </div>
@@ -1050,8 +1157,8 @@
     }).join('');
 
     const actionBtns = r.isCustom
-      ? `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="hero-print-btn">Print</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#f87171;">Delete</button>`
-      : `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="hero-print-btn">Print</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
+      ? `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="hero-specs-btn">Device &amp; Alts</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="hero-print-btn">Print</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#f87171;">Delete</button>`
+      : `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="hero-specs-btn">Devices &amp; Alts</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="hero-print-btn">Print</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
 
     return `
       <section class="editorial-hero">
@@ -1070,6 +1177,7 @@
         <div class="hero-visual">${r.heroSvg}</div>
       </section>
 
+      ${activeSetupStrip}
       ${configHtml}
 
       <div class="split-layout">
@@ -1101,7 +1209,7 @@
             <ul class="checklist">${ingList}</ul>
           </section>
           <section class="panel">
-            <div class="panel-head"><h2>Equipment</h2><span class="panel-tag">Stage First</span></div>
+            <div class="panel-head"><h2>Equipment</h2><button type="button" class="seg-btn" id="rail-specs-btn">Alts ↗</button></div>
             <ul class="checklist">${eqList}</ul>
           </section>
         </aside>
@@ -1331,6 +1439,11 @@
 
     const heroCookBtn = document.getElementById('hero-cook-btn');
     if (heroCookBtn) heroCookBtn.addEventListener('click', openCookMode);
+    ['hero-specs-btn', 'open-specs-strip', 'rail-specs-btn'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('click', () => openSpecsModal(state.view));
+    });
+    root.querySelectorAll('[data-open-specs]').forEach(b => b.addEventListener('click', () => openSpecsModal(state.view)));
 
     root.querySelectorAll('[data-combo]').forEach(b => b.addEventListener('click', () => {
       state.shopPicks = b.dataset.combo.split(',');
@@ -1831,6 +1944,107 @@
     renderCookOverlay();
   });
   document.getElementById('voice-btn').addEventListener('click', toggleVoiceCommands);
+  const voiceModal = document.getElementById('voice-modal');
+  const specsModal = document.getElementById('specs-modal');
+
+  function openVoiceMenu() {
+    const grid = document.getElementById('voice-cmd-grid');
+    grid.innerHTML = VOICE_COMMANDS.map(cat => `
+      <div class="voice-cat-card">
+        <div class="voice-cat-title">${escapeHtml(cat.group)}</div>
+        <div class="voice-chips">
+          ${cat.items.map(it => `<button type="button" class="voice-chip" data-voice-cmd="${escapeHtml(it.phrase)}" title="Say: '${escapeHtml(it.say)}'">"${escapeHtml(it.say)}" → ${escapeHtml(it.label)}</button>`).join('')}
+        </div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('[data-voice-cmd]').forEach(btn => btn.addEventListener('click', () => {
+      const cmd = btn.dataset.voiceCmd;
+      const heard = document.getElementById('voice-heard-txt');
+      if (heard) heard.textContent = `Triggered: "${cmd}"`;
+      closeDialog(voiceModal);
+      executeVoiceCommand(cmd);
+    }));
+    syncVoiceButtons();
+    openDialog(voiceModal);
+  }
+  document.getElementById('voice-menu-btn').addEventListener('click', openVoiceMenu);
+  document.getElementById('voice-close').addEventListener('click', () => closeDialog(voiceModal));
+  document.getElementById('voice-modal-toggle').addEventListener('click', toggleVoiceCommands);
+  voiceModal.addEventListener('click', (e) => { if (e.target === voiceModal) closeDialog(voiceModal); });
+
+  const cRead = document.getElementById('cook-read-btn');
+  const cIngs = document.getElementById('cook-ings-btn');
+  const cVoice = document.getElementById('cook-voice-btn');
+  const cVoiceMenu = document.getElementById('cook-voice-menu-btn');
+  if (cRead) cRead.addEventListener('click', readStepAloud);
+  if (cIngs) cIngs.addEventListener('click', openIngPeek);
+  if (cVoice) cVoice.addEventListener('click', toggleVoiceCommands);
+  if (cVoiceMenu) cVoiceMenu.addEventListener('click', openVoiceMenu);
+
+  function renderSpecsModalContent(vid) {
+    const r = getRecipe(vid);
+    if (!r) return;
+    const sp = r.specs || { device: { defaultDevice: 'Standard Cookware', deviceCue: '', whenDefault: '', alternatives: [] }, choices: [] };
+    document.getElementById('specs-modal-title').textContent = `${r.title} · Devices, Swaps & Specs`;
+    const altHtml = (sp.device.alternatives && sp.device.alternatives.length)
+      ? `<div class="specs-alt-grid">${sp.device.alternatives.map(a => `
+          <div class="specs-alt-card">
+            <strong>${escapeHtml(a.name)}</strong>
+            <div style="color:var(--accent);font-size:0.74rem;font-weight:600;">Best when: ${escapeHtml(a.when)}</div>
+            <div style="color:var(--text-secondary);line-height:1.42;">${escapeHtml(a.adjustment)}</div>
+          </div>`).join('')}</div>`
+      : '<p style="font-size:0.82rem;color:var(--text-secondary);">Standard pan or oven cooking applies.</p>';
+
+    const choicesHtml = sp.choices.length
+      ? sp.choices.map(c => {
+          const grp = (OPTION_GROUPS[vid] || []).find(g => g.key === c.key);
+          const pills = grp ? grp.options.map(o => `<button type="button" class="seg-btn ${c.selectedValue === o.value ? 'active' : ''}" data-spec-g="${c.key}" data-spec-v="${o.value}">${escapeHtml(o.label)}</button>`).join('') : '';
+          return `
+            <div class="specs-choice-row ${c.skipped ? 'disabled' : ''}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+                <strong>${escapeHtml(c.groupLabel)}: ${escapeHtml(c.selectedLabel)}</strong>
+                <span class="panel-tag">${c.skipped ? 'Skipped' : (c.isDefault ? 'Default' : 'Adapted')}</span>
+              </div>
+              <div class="seg-pills">${pills}</div>
+              <div style="font-size:0.8rem;color:var(--text);line-height:1.45;">${escapeHtml(c.spec)}</div>
+              ${c.cue ? `<div style="font-size:0.75rem;color:var(--accent);font-family:var(--font-mono);">Cue: ${escapeHtml(c.cue)}</div>` : ''}
+            </div>
+          `;
+        }).join('')
+      : '<div class="specs-card"><strong>Custom Recipe Ingredients:</strong> Scale ingredients directly on the left rail using Scale presets or the +/- stepper.</div>';
+
+    const body = document.getElementById('specs-modal-body');
+    body.innerHTML = `
+      <div class="specs-card highlight">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong>Currently Selected Device &amp; Setup</strong>
+          <span class="panel-tag">Primary</span>
+        </div>
+        <div style="font-size:0.92rem;font-weight:700;">${escapeHtml(sp.device.defaultDevice)}</div>
+        ${sp.device.whenDefault ? `<div style="font-size:0.8rem;color:var(--text-secondary);">${escapeHtml(sp.device.whenDefault)}</div>` : ''}
+        <div style="font-size:0.76rem;color:var(--accent);font-family:var(--font-mono);">Calibration: ${escapeHtml(sp.device.deviceCue)}</div>
+      </div>
+      <div>
+        <div class="cfg-label" style="margin-bottom:0.45rem;"><span>Alternative Equipment &amp; Appliance Swaps</span></div>
+        ${altHtml}
+      </div>
+      <div>
+        <div class="cfg-label" style="margin-bottom:0.45rem;"><span>Current Ingredient &amp; Method Selections (Tap Any Option to Switch)</span></div>
+        <div style="display:flex;flex-direction:column;gap:0.55rem;">${choicesHtml}</div>
+      </div>
+    `;
+    body.querySelectorAll('[data-spec-g]').forEach(btn => btn.addEventListener('click', () => {
+      handleIngredientSwap(vid, btn.dataset.specG, btn.dataset.specV, btn.textContent);
+      renderSpecsModalContent(vid);
+    }));
+  }
+
+  function openSpecsModal(vid) {
+    renderSpecsModalContent(vid);
+    openDialog(specsModal);
+  }
+  document.getElementById('specs-close').addEventListener('click', () => closeDialog(specsModal));
+  specsModal.addEventListener('click', (e) => { if (e.target === specsModal) closeDialog(specsModal); });
 
   const pop = document.getElementById('settings-popover'), setBtn = document.getElementById('settings-btn');
   setBtn.addEventListener('click', (e) => { e.stopPropagation(); setBtn.setAttribute('aria-expanded', String(pop.classList.toggle('open'))); });
@@ -1915,6 +2129,8 @@
     const baseItems = [
       ...getAllViews().map(v => ({ label: v.label, tag: v.id === 'hub' ? 'Home' : (v.id === 'ref' ? 'Guide' : 'Recipe'), act: () => switchView(v.id) })),
       { label: 'Launch Full-Screen Cook Mode', tag: 'G', act: openCookMode },
+      { label: 'Open Voice Commands Menu', tag: 'Voice', act: openVoiceMenu },
+      { label: 'View Devices, Alts & Ingredients Specs', tag: 'Specs', act: () => { if (state.view === 'hub' || state.view === 'ref') switchView(state.lastRecipeView || 'r1'); openSpecsModal(state.view); } },
       { label: 'Open Combined Shopping List', tag: 'Shop', act: () => { renderShoppingModal(); openDialog(shopModal); } },
       { label: 'Add / Manage Custom Recipes', tag: 'Manage', act: () => openManagerModal(null) },
       { label: 'Toggle Light / Dark Theme', tag: 'D', act: () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); } }
@@ -1977,7 +2193,7 @@
 
   function getActiveDialog() {
     const cookEl = document.getElementById('cook-overlay');
-    const order = [cmdModal, helpModal, ingPeekModal, mgrModal, shopModal, cookEl];
+    const order = [cmdModal, voiceModal, specsModal, helpModal, ingPeekModal, mgrModal, shopModal, cookEl];
     return order.find(el => el && el.classList.contains('open')) || null;
   }
 
@@ -2001,6 +2217,8 @@
     }
     if (e.key === 'Escape') {
       if (cmdModal.classList.contains('open')) { closeDialog(cmdModal); return; }
+      if (voiceModal.classList.contains('open')) { closeDialog(voiceModal); return; }
+      if (specsModal.classList.contains('open')) { closeDialog(specsModal); return; }
       if (helpModal.classList.contains('open')) { closeDialog(helpModal); return; }
       if (ingPeekModal.classList.contains('open')) { closeDialog(ingPeekModal); return; }
       if (cookModeOpen) return closeCookMode();

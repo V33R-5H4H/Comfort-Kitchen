@@ -317,12 +317,293 @@ window.KITCHEN_DATA = (function() {
     ]
   };
 
+  const EQUIPMENT_GUIDE = {
+    r1: {
+      defaultDevice: 'Heavy-Bottom Non-Stick Saucepan (16–20 cm) + Wire Whisk',
+      deviceCue: 'Lowest flame (1/10–2/10) with continuous figure-8 whisking.',
+      whenDefault: 'Standard stovetop heat distributes gently around the base so cheese emulsifies without scorching.',
+      alternatives: [
+        { name: 'Microwave-Safe Glass Bowl (Burst Heating)', when: 'Fastest 2-min solo dip or no stove available', adjustment: 'Switch Cooking Method above to "2-Min Microwave". Heat in 30s bursts at 100% power, whisking between each burst.' },
+        { name: 'Improvised Double Boiler (Steel Bowl over Simmering Pot)', when: 'Thin-bottomed pan scorches easily or cooking 2x–3x batches', adjustment: 'Set a heatproof bowl over 2 cm simmering water (never touching water). Melts Amul + cheddar safely at 65°C with zero curdling.' },
+        { name: 'Tri-Ply Stainless Steel Skillet + Heat Diffuser Tawa', when: 'No non-stick pan available', adjustment: 'Pre-place a heavy iron tawa underneath the steel pan to buffer direct burner hotspots and whisk corners constantly.' }
+      ]
+    },
+    r2: {
+      defaultDevice: 'Wide 24–28 cm Skillet / Sauté Pan + Deep Boiling Pot',
+      deviceCue: 'Boil pasta salted at ~1%; finish sauce on Lowest Heat (2/10) with starchy water.',
+      whenDefault: 'Wide surface area evaporates excess tomato moisture rapidly and lets pasta toss smoothly in glossy pink emulsion.',
+      alternatives: [
+        { name: 'Cast-Iron or Clay Handi + Saucepan', when: 'Retaining heat for table-side molten cheese pull', adjustment: 'Preheat 20% shorter and pull from flame 45s earlier—retained iron/clay heat finishes melting Amul + mozzarella off-heat.' },
+        { name: 'OTG / Convection Oven Finish (Gratiné Baked Style)', when: 'Serving bubbling bubbly golden crust', adjustment: 'Assemble tossed pink pasta in an oven-safe dish, top with mozzarella, and broil at 200°C for 4–5 min until spotty brown.' },
+        { name: 'One-Pot Deep Kadai Workflow', when: 'Minimizing dishes in a studio kitchen', adjustment: 'Boil pasta al dente, drain into a colander (reserving 1/4 cup water), wipe kadai dry, and build the butter-tomato roux in the same kadai.' }
+      ]
+    },
+    r3: {
+      defaultDevice: 'Heavy Flat Tawa / Skillet + Snug Fitting Lid',
+      deviceCue: 'Med-Low (3/10) covered 3–4 min to melt top, then 60s uncovered to re-crisp base.',
+      whenDefault: 'Conductive contact crisps the buttered underside while trapped lid steam melts cheddar + mozzarella evenly.',
+      alternatives: [
+        { name: 'Air Fryer / OTG Convection Oven (180°C)', when: 'Zero-attention bubbling brown cheese crust on open toast', adjustment: 'Switch Appliance above to "Air Fryer / Oven 180°C". Bake open toasts 4–5 min without cover; watch final 60s.' },
+        { name: 'Electric Sandwich Griller / Panini Press', when: 'Pressed sealed grilled cheese toasties', adjustment: 'Select "Grilled Cheese Sandwich" style above, butter outer faces with garlic-herb butter, and press 3–4 min until golden.' },
+        { name: 'Microwave + Flash Skillet Finish', when: 'Thick bakery bread needs inner cheese melt fast', adjustment: 'Pre-toast slices dry on skillet, melt filled toast 20s in microwave, then finish 60s in buttered hot skillet for crunch.' }
+      ]
+    },
+    r4: {
+      defaultDevice: 'Seasoned Non-Stick or Cast-Iron Skillet (20–24 cm) + Lid',
+      deviceCue: 'Medium-Low (4/10) covered 2 min to cook raw starch through, then uncovered to crisp edges.',
+      whenDefault: 'Flat contact sears bone-dry squeezed potato strands in 50/50 butter-ghee into a lacy golden crust.',
+      alternatives: [
+        { name: 'Heavy Iron Tawa (Dosa Tawa) + Stainless Dome Lid', when: 'Making larger 2x family rösti patties', adjustment: 'Heat diffuser spreads warmth evenly; allow +60s per side and slide with a wide offset metal turner.' },
+        { name: 'Air Fryer Basket at 190°C (Brush Oil Both Sides)', when: 'Lighter oil finish or batch reheating', adjustment: 'Form compact sealed patties on perforated parchment, brush generously with oil/ghee, air-fry 10–12 min flipping at 7 min.' },
+        { name: 'Waffle Iron "Potato Hash" Hack', when: 'Fastest zero-flip molten potato pocket', adjustment: 'Preheat waffle maker High, brush plates with oil, pack half potato mixture, add cheese core, top with potato, close 6–7 min.' }
+      ]
+    },
+    g1: {
+      defaultDevice: 'Kuvings Slow Juicer + Non-Reactive Saucepan (16–18 cm)',
+      deviceCue: 'Kuvings cold-presses oil-rich juice; pan simmers gently at 3/10 (steady rim bubbles).',
+      whenDefault: 'Stainless or enameled non-reactive cookware prevents acid from metallic off-flavors while cold-pressing keeps vitamin C bright.',
+      alternatives: [
+        { name: 'Manual Citrus Reamer / Fine Mesh Strainer', when: 'Skipping juicer cleanup or using Water + Lemon swap', adjustment: 'Switch Liquid Base above to "Water + Lemon". Hand-squeeze juice cleanly over a tea strainer to catch seeds and pith.' },
+        { name: 'High-Speed Blender + Cheesecloth Squeeze', when: 'Whole peeled oranges without slow juicer', adjustment: 'Pulse peeled segmented citrus with 2 tbsp water and press firmly through a fine nut-milk bag or strainer.' },
+        { name: 'Wide Copper/Glass Skillet (Ultra-Fast Reduction)', when: 'Cutting simmer time by ~2 min', adjustment: 'Wider evaporation surface reduces liquid faster—watch closely after 4 min and do the Nappe spoon test early.' }
+      ]
+    },
+    g2: {
+      defaultDevice: 'Kuvings Slow Juicer + Non-Stick Saucepan / Sauté Pan',
+      deviceCue: 'Medium 5/10 uncovered until fork-tender cubes glaze in 1-sec pan trail.',
+      whenDefault: 'Cold-pressed apple juice concentrates cleanly with 6 mm uniform dice without scorching sugars.',
+      alternatives: [
+        { name: 'Box Grater + Clean Kitchen Towel (No-Juicer Juice)', when: 'Making fresh apple juice without Kuvings', adjustment: 'Grate 1 juicing apple finely, wrap in clean muslin/towel, and twist firmly over a bowl to extract ~100 ml pure fresh juice.' },
+        { name: 'Small Cup + Cornstarch Slurry', when: 'Fast pantry glaze using plain water', adjustment: 'Switch Liquid Base above to "Water + Cornstarch", whisking slurry into simmering diced apples during the final 60s.' },
+        { name: 'Heavy Cast-Iron Skillet (Firm Banana Searing)', when: 'Caramelized Banana swap above', adjustment: 'Single-layer sear banana coins at 4/10 for 75s per side—cast iron builds deep brown butter caramel crust quickly.' }
+      ]
+    },
+    g3: {
+      defaultDevice: 'Belgian Waffle Maker (Non-Stick Deep Grid) + Wire Cooling Rack',
+      deviceCue: 'Medium-High preheat until Ready Light ON; bake Lid CLOSED 3:45–4:00 (Steam-Drop).',
+      whenDefault: 'Deep pocket iron traps steam to puff tender batter inside while crisping the outside; wire rack prevents bottom sogging.',
+      alternatives: [
+        { name: 'Wire Cooling Rack Fallback (Inverted Oven Grate / Skewer Bridge)', when: 'No standalone wire cooling rack handy', adjustment: 'Never place hot waffles on a flat ceramic plate! Bridge them across two butter knives or on your clean OTG/oven rack.' },
+        { name: 'Heavy Cast-Iron / Non-Stick Skillet (Crisp Griddle Cakes)', when: 'No waffle iron available', adjustment: 'Spoon 1/3-cup portions onto ghee-brushed hot skillet, cover loosely 90s on Low-Med until edges lace crisp, flip 90s more.' },
+        { name: 'Electric Sandwich Griller (Grill Plates)', when: 'Dorm or travel kitchen setup', adjustment: 'Brush deep grill plates lightly with neutral oil/ghee and bake 4.5 min—produces thinner, ultra-crisp pressed waffle bars.' }
+      ]
+    },
+    g4: {
+      defaultDevice: 'Kuvings Cold Press Juicer (Smart Cap Closed) + Chilled Glasses',
+      deviceCue: 'Cold-press chilled 4–5 cm chunks; sandwich leaves before firm fruit chunks; flush 240 ml water immediately.',
+      whenDefault: 'Slow auger extraction produces zero heat friction, preserving bright pink color and crisp fresh lime/mint oils.',
+      alternatives: [
+        { name: 'High-Speed Blender + Fine Mesh Chinois Strainer', when: 'No slow juicer on hand', adjustment: 'Blend chilled seedless watermelon, peeled lime segments, and mint at low speed 15s (don’t over-whip pulp), then strain with a spoon.' },
+        { name: 'Potato Masher + Fine Tea Strainer (Rustic Mudddle)', when: 'Single small glass without power appliances', adjustment: 'Muddle crushed mint + lime with ripe cubed watermelon in a pitcher for 60s, stir in ice, and double-strain into a glass.' }
+      ]
+    }
+  };
+
+  const OPTION_DETAILS = {
+    r1: {
+      method: {
+        roux: { spec: 'Default · Butter + 1/2 tsp maida cooked 30s forms a flour-fat emulsion that binds Amul & cheddar cleanly.', cue: '30s bubbly blonde paste before milk; lowest flame for cheese.' },
+        microwave: { spec: 'Fastest 2-min bowl hack · Uses short 30s microwave bursts instead of pan roux.', cue: 'Stir briskly every 30s so edges never overheat or split.' },
+        stovetop_quick: { spec: 'One-Pan Direct Melt · Simmers garlic/butter/milk directly with grated Amul block.', cue: 'Low flame 2/10—Amul sodium citrate emulsifies without flour.' },
+        mayo_cream: { spec: 'Room-Temp Stay-Soft Hack · Whisked mayo/cream + hot water stays dippable even cooled.', cue: 'Whisk vigorously off-heat until silky glossy ribbon.' }
+      },
+      cheese: {
+        amul_cheddar: { spec: 'Default Blend · 50% Amul processed (emulsifier stability) + 50% Aged Cheddar (sharp savory bite).', cue: 'Finely grate both cheeses before turning burner on.' },
+        amul_only: { spec: '100% Amul Block · Creamily mild, kid-friendly, melts fastest with highest sodium-citrate stability.', cue: 'Needs slightly less extra salt—taste before seasoning.' }
+      },
+      heat: {
+        pickled_mix: { spec: 'Default Tang · Sweet paprika cooked early + pickled jalapeños folded OFF-HEAT.', cue: 'Fold brine/jalapeños last so acid never curdles warm milk.' },
+        fresh_red: { spec: 'Fresh Chili Heat · Fresh green & red chilies sautéed in butter early for clean capsicum aroma.', cue: 'Bloom 60s in warm butter until fragrant.' },
+        mild_garlic: { spec: 'Mild Herb · Roasted garlic + Italian oregano without fiery chilies.', cue: 'Infuse butter with minced garlic on Low 45s without browning.' }
+      },
+      onion: {
+        with_onion: { spec: 'Default Savory Base · Finely minced sweet onion adds texture & sweetness.', cue: 'Sweat 90–120s translucent before maida.' },
+        no_onion: { spec: 'Smooth Velvet Texture · Skips onions for ultra-smooth nacho-bar queso.', cue: 'Saves 2 min prep time cleanly.' }
+      }
+    },
+    r2: {
+      chili: {
+        fresh_chilies: { spec: 'Default Fresh Heat · Slit green & chopped red chilies bloomed directly in garlic oil/butter.', cue: 'Sauté 45s gently—keeps bright vegetable heat.' },
+        chili_flakes: { spec: 'Pantry Dried Heat · Crushed red pepper flakes bloomed briefly in fat.', cue: 'Keep heat Med-Low 15s so flakes infuse oil without blackening.' }
+      },
+      cheese: {
+        amul_block: { spec: 'Default Silky Emulsion · Grated Amul melts seamlessly into tomato-milk pink sauce.', cue: 'Turn flame OFF or lowest before sprinkling & tossing with pasta water.' },
+        amul_mozz: { spec: 'Stretchy Cheese Pull · Half Amul + half shredded mozzarella for gooey strands.', cue: 'Toss in 2 batches off-heat so mozzarella melts without stringy clumps.' }
+      },
+      herbs: {
+        fresh_basil: { spec: 'Default Aromatic Finish · Dried oregano simmered + torn fresh basil leaves folded last.', cue: 'Tear basil by hand off-heat to prevent bruising.' },
+        oregano_only: { spec: 'Pantry Classic · 100% dried oregano simmered in the tomato reduction.', cue: 'Rub dried oregano between palms to wake essential oils.' }
+      }
+    },
+    r3: {
+      style: {
+        open_toast: { spec: 'Default Café Style · Pre-toasted crisp top face topped with creamy veg-cheese mound.', cue: 'Toast underside covered to melt top without burning bottom.' },
+        grilled_cheese: { spec: 'Sealed Sandwich · Two bread slices pressed together with melty filling & garlic butter.', cue: 'Cook low & slow 2.5 min per side with light spatula press.' }
+      },
+      cook: {
+        tawa: { spec: 'Default Pan / Tawa + Lid · Direct butter-crisp bottom with trapped lid steam for veggies & cheese.', cue: '3–4 min Low covered, then 60s uncovered.' },
+        air_fryer: { spec: 'Air Fryer / Convection Oven 180°C · Circulating hot air creates bubbly brown cheese spots.', cue: '180°C for 4–5 min on open toast (check at 4:00).' }
+      },
+      aromatics: {
+        flash_saute: { spec: 'Default Flash-Sauté · Onions/capsicum softened 60s in butter to remove raw water & bite.', cue: 'Spreads drier filling so bread never goes soggy.' },
+        raw_mix: { spec: 'Crunchy Raw Mix · Crisp chopped peppers/onions mixed straight into mayo/cheese binder.', cue: 'Keep dices super fine (3–4 mm) so they warm through.' }
+      },
+      butter: {
+        garlic_herb: { spec: 'Default Compound Crust · Softened butter mixed with minced garlic & parsley/oregano.', cue: 'Brush edge-to-edge on exterior face for golden garlicky crunch.' },
+        plain: { spec: 'Clean Salted Butter · Pure Amul salted butter lets veggie/cheese flavors lead.', cue: 'Spread evenly while bread is slightly warm.' }
+      }
+    },
+    r4: {
+      potato: {
+        raw_salt: { spec: 'Default Salt-Squeeze · Raw grated potato + onion rested 2 min with 1/4 tsp salt & wrung dry.', cue: 'Squeeze in cloth towel until bone-dry before mixing binder.' },
+        parboiled: { spec: 'Par-Boiled Tender · Pre-cooked potatoes yield a softer, hash-brown tender center.', cue: 'Grate cooled par-boiled potatoes gently so strands stay intact.' }
+      },
+      core: {
+        amul_only: { spec: 'Default Savory Core · Grated Amul stuffed 1 inch inside border melts into salty fondue.', cue: 'Leave clean 1-inch potato margin all around before sealing.' },
+        amul_mozz: { spec: 'Molten Cheese Pull · Half Amul + half mozzarella core stretches dramatically when cut.', cue: 'Rest 90s out of skillet so molten core doesn’t flood immediately.' }
+      },
+      binder: {
+        cornstarch: { spec: 'Default Shatter Crisp · 1 tbsp cornstarch absorbs trace moisture for lacy brittle crust.', cue: 'Wait 4 min before flipping so starch sets cleanly.' },
+        maida: { spec: 'Bakery Hold · All-purpose maida holds thick family patties firmly together during flip.', cue: 'Slightly softer bite; brown gently 4–5 min per side.' }
+      },
+      fat: {
+        butter_ghee: { spec: 'Default 50/50 Butter + Ghee · Ghee raises smoke point while butter gives rich dairy brown flavor.', cue: 'Heat 4/10 until foaming lightly before pressing patty.' },
+        oil: { spec: 'High-Heat Neutral Oil · Clean, dairy-free frying without milk-solid browning.', cue: 'Crispy pale gold finish; drain on paper towel 30s.' }
+      }
+    },
+    g1: {
+      berry: {
+        fresh: { spec: 'Default Fresh / Frozen · Whole cranberries burst naturally around 6–9 min releasing pure pectin.', cue: 'Simmer 3/10 until ~75% berries pop audibly.' },
+        dried: { spec: 'Sweetened Dried Berries · Plump gently in syrup in 6 min without bursting.', cue: 'Stop heat at 6 min so syrup stays glossy & pourable.' }
+      },
+      liquid: {
+        citrus: { spec: 'Default Kuvings Cold-Pressed · Fresh orange/mosambi juice gives vibrant floral sweetness.', cue: 'Gentle 3/10 simmer preserves bright aromatics.' },
+        water_lemon: { spec: 'Water + Fresh Lemon · Clean tart pantry option when fresh sweet oranges are out.', cue: 'Strain seeds out cleanly; watch sugar balance.' }
+      },
+      peel: {
+        orange_strip: { spec: 'Default Pith-Free Strip · Wide outer orange ribbon infuses citrus oil cleanly & removes easily.', cue: 'Peel only colored zest—zero spongy white pith.' },
+        grated_zest: { spec: 'Grated Fine Zest · Disperses aromatic orange flecks permanently throughout compote.', cue: 'Stir in during final 3 min of simmer.' },
+        mosambi_strip: { spec: 'Sweet Lime (Mosambi) Peel · Milder floral aroma with delicate citrus oils.', cue: 'Shave paper-thin strip & discard off-heat.' },
+        none: { spec: 'Omitted · Pure berry-vanilla profile with zero citrus peel.', cue: 'Simpler prep—jump straight to simmering liquid.' }
+      },
+      sweetener: {
+        white: { spec: 'Default Clean Ruby Color · Granulated white sugar keeps bright jewel-red clarity.', cue: 'Dissolve crystals completely before adding berries.' },
+        brown: { spec: 'Brown Sugar / Jaggery · Deepens compote to mahogany with warm molasses/caramel notes.', cue: 'Pairs beautifully with whole cinnamon/cardamom.' }
+      },
+      aromatic: {
+        vanilla: { spec: 'Default Pure Vanilla · Stirred in OFF-HEAT at the end so alcohol-carried aroma doesn’t cook away.', cue: 'Remove burner flame first before pouring extract.' },
+        whole_spice: { spec: 'Whole Cinnamon / Cardamom · Simmers directly with berries for spiced holiday depth.', cue: 'Fish out whole stick & pods cleanly at Step C3.' }
+      }
+    },
+    g2: {
+      fruit: {
+        apple: { spec: 'Default Crisp Apple · Holds clean 6 mm firm cubes inside silky cinnamon caramel.', cue: 'Even 6 mm dice cooks tender in exact 6 min reduction.' },
+        pear: { spec: 'Ripe Firm Pear · Delicately floral and jams fast—cut simmer to 4 min.', cue: 'Stop heat early while dices still show slight shape.' },
+        banana: { spec: 'Firm Banana Coins · Single-layer 8 mm coins seared directly in caramel fat (no liquid boil).', cue: '75s per side undisturbed so caramel edges set crisp.' }
+      },
+      liquid: {
+        apple_juice: { spec: 'Default Cold-Pressed Apple Juice · Concentrated natural pectin & apple essence.', cue: 'Reduce ~60% until spatula leaves 1-sec clear trail.' },
+        water_slurry: { spec: 'Water + Cornstarch Slurry · Pantry glaze stirred in during final 60s for glossy shine.', cue: 'Always whisk cornstarch into COLD water before adding.' }
+      },
+      fat: {
+        unsalted_butter: { spec: 'Default Unsalted Butter · Lets warm cinnamon & browned sugar shine cleanly.', cue: 'Foam lightly before adding sugar/fruit.' },
+        salted_butter: { spec: 'Salted Butter · Creates effortless salted-caramel edge (skip pinch of salt).', cue: 'Taste finish with lemon squeeze before plating.' },
+        coconut_oil: { spec: 'Virgin Coconut Oil · 100% dairy-free glaze with subtle tropical warmth.', cue: 'Melt gently at Med heat.' }
+      },
+      sweetener: {
+        brown_sugar: { spec: 'Default Packed Brown Sugar · Rich toffee caramelization around apple dice.', cue: 'Melt with butter until evenly bubbly before fruit.' },
+        maple_honey: { spec: 'Pure Maple / Honey · Dissolves instantly cutting caramel step to 60s.', cue: 'Watch bubble foam closely—reduces smoothly.' }
+      }
+    },
+    g3: {
+      liquid: {
+        whole_milk: { spec: 'Default Whole Milk · Rich dairy protein & lactose give classic deep golden crispness.', cue: 'Room temp (~24°C) prevents melted butter from clumping.' },
+        buttermilk: { spec: 'Buttermilk + Baking Soda Lift · Acid-leavener reaction builds extra fluffy airy interior.', cue: 'If improvising: 3/4 cup milk + 1 tsp vinegar, rest 60s.' },
+        water: { spec: 'Light Water Batter · Thinner crust and paler blonde finish; add +30s iron time.', cue: 'Bake full 4:30 closed so steam finishes escaping.' },
+        oat_milk: { spec: 'Oat / Almond Milk · Clean dairy-free batter browning close to dairy milk.', cue: 'Use plain unsweetened variety for balanced flavor.' }
+      },
+      fat: {
+        butter: { spec: 'Default Melted Unsalted Butter · Balanced flavor + golden waffle pockets.', cue: 'Cool 60s lukewarm before whisking into room-temp milk.' },
+        oil: { spec: 'Neutral Oil · Zero water content keeps crusts crisp longer & skips butter melting.', cue: 'Whisk straight into liquid base.' },
+        ghee: { spec: 'Melted Warm Ghee · Nutty toasted aroma & highest crunch longevity.', cue: 'Brush iron lightly with extra ghee before pouring 80% center.' }
+      },
+      crisp: {
+        standard: { spec: 'Default Balanced Mix · Classic crisp outside, tender cake-like pockets.', cue: 'Stop folding at 12–15 turns with pea lumps intact.' },
+        cornstarch: { spec: '+1 tbsp Cornstarch Crisp Hack · Drops gluten slightly for shattery glass-like crust.', cue: 'Whisk cornstarch thoroughly into dry mix BEFORE wet mix.' }
+      },
+      aroma: {
+        citrus_pulp: { spec: 'Default Citrus Pulp + Vanilla · Uses reserved 1 tbsp clean Kuvings pulp for bright lift.', cue: 'Whisk with wet base before folding dry flour.' },
+        vanilla_only: { spec: 'Classic Pure Vanilla · Warm bakery aroma without citrus brightness.', cue: 'Measure clean extract directly into liquid.' }
+      }
+    },
+    g4: {
+      base: {
+        watermelon: { spec: 'Default 100% Seedless Watermelon · Sweet, chilled crimson base packed with clean hydration.', cue: 'Cube chilled flesh 4–5 cm; trim all white rind.' },
+        wm_cucumber: { spec: '50/50 Watermelon-Cucumber · Crisp spa refresher cutting sugar in half.', cue: 'Peel cucumber waxy skin completely before slicing sticks.' }
+      },
+      citrus: {
+        lime: { spec: 'Default Fresh Lime · Classic bright floral acidity matching mint & watermelon.', cue: 'Carve off ALL peel & white pith so juicer stays sweet.' },
+        lemon: { spec: 'Fresh Yellow Lemon · Sharper, zingier sourness cutting through sweet summer fruit.', cue: 'Trim spongy pith clean & deseed.' },
+        mosambi: { spec: 'Sweet Mosambi · Smooth, honeyed mild citrus ideal for lower-acid palates.', cue: 'Great when watermelon is early-season tart.' }
+      },
+      herb: {
+        mint: { spec: 'Default Fresh Mint · Cooling menthol note pressed via Kuvings leaf sandwich.', cue: 'Drop right BEFORE firm watermelon chunk.' },
+        basil: { spec: 'Fresh Sweet Basil · Sophisticated peppery mocktail aroma.', cue: 'Remove thick stems & feed sandwiched.' },
+        ginger: { spec: 'Fresh Scraped Ginger · Warm aromatic heat fed EARLY so watery fruit flushes it.', cue: 'Scrape thin brown skin cleanly with teaspoon edge.' }
+      },
+      finish: {
+        black_salt: { spec: 'Default Black Salt (Kala Namak) · Mineral tang boosting watermelon sweetness.', cue: '1 pinch on glass rim or swirled on top right before serving.' },
+        chaat: { spec: 'Chaat Masala Twist · Spiced street-style tang with cumin/amchur punch.', cue: 'Stir briskly before sipping so spice stays suspended.' },
+        sea_salt: { spec: 'Fine Sea Salt · Clean electrolyte mineral snap without sulfurous spice.', cue: '1 tiny pinch balances lime tartness.' },
+        none: { spec: 'Pure Unsalted · Clean cold-pressed fruit-herb juice straight from Kuvings.', cue: 'Serve over clear ice cubes immediately.' }
+      }
+    }
+  };
+
+  function attachRecipeSpecs(id, sel, recipeObj) {
+    const eqGuide = EQUIPMENT_GUIDE[id];
+    const detailsMap = OPTION_DETAILS[id] || {};
+    const groups = OPTION_GROUPS[id] || [];
+    const activeChoices = groups.map(g => {
+      const val = sel[g.key];
+      const opt = g.options.find(o => o.value === val) || g.options[0];
+      const isDefault = DEFAULT_SELECTIONS[id] && DEFAULT_SELECTIONS[id][g.key] === val;
+      const info = (detailsMap[g.key] && detailsMap[g.key][val]) || {};
+      const skipped = (recipeObj.disabledGroups || []).includes(g.key);
+      return {
+        key: g.key,
+        groupLabel: g.label,
+        selectedValue: val,
+        selectedLabel: opt ? opt.label : val,
+        isDefault,
+        skipped,
+        spec: info.spec || `${opt ? opt.label : val} active.`,
+        cue: info.cue || '',
+        alternatives: g.options.filter(o => o.value !== val).map(o => ({
+          value: o.value,
+          label: o.label,
+          spec: (detailsMap[g.key] && detailsMap[g.key][o.value] && detailsMap[g.key][o.value].spec) || ''
+        }))
+      };
+    });
+    return Object.assign(recipeObj, {
+      specs: {
+        device: eqGuide || { defaultDevice: 'Standard Cookware', deviceCue: 'Follow step cues.', whenDefault: '', alternatives: [] },
+        choices: activeChoices
+      }
+    });
+  }
+
   function fmtNum(n) {
     const r = Math.round(n * 100) / 100;
     return Math.abs(r - Math.round(r)) < 0.01 ? String(Math.round(r)) : String(r).replace(/(\.\d*?[1-9])0+$/, '$1');
   }
 
   function buildBuiltinRecipe(id, sel, scale) {
+    return attachRecipeSpecs(id, sel, _buildBuiltinRecipe(id, sel, scale));
+  }
+
+  function _buildBuiltinRecipe(id, sel, scale) {
     // -------------------------------------------------------
     // 01 · SPICY GARLIC AMUL CHEESE DIP
     // -------------------------------------------------------
@@ -1036,7 +1317,18 @@ window.KITCHEN_DATA = (function() {
       cleanup: [{ id: 'cl1', text: 'Clean cookware and reset workstation.' }],
       tip: customObj.tip || 'Enjoy your custom recipe!',
       disabledGroups: [],
-      isCustom: true
+      isCustom: true,
+      specs: {
+        device: {
+          defaultDevice: 'Standard Stovetop Pan, Prep Knife & Measuring Tools',
+          deviceCue: 'Preheat evenly and verify step readiness cues before plating.',
+          whenDefault: 'Custom user recipe configured for your standard kitchen workflow.',
+          alternatives: [
+            { name: 'Oven / Air Fryer Conversion', when: 'Hands-off baking instead of stovetop', adjustment: 'Lower target temperature by ~15°C in an Air Fryer and check 25% earlier.' }
+          ]
+        },
+        choices: []
+      }
     };
   }
 
@@ -1052,5 +1344,5 @@ window.KITCHEN_DATA = (function() {
     g4: { cat: 'waffle', num: '08', tab: '08 · Pairing', title: 'Watermelon, Lime & Mint Cooler', desc: 'Bright, non-oxidized cold-pressed cooler engineered for zero pith bitterness.', color: '#1a7450' }
   };
 
-  return { AIDS, BUILTIN_VIEWS, RECIPE_META, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, fmtNum, buildBuiltinRecipe, buildCustomRecipe };
+  return { AIDS, BUILTIN_VIEWS, RECIPE_META, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, OPTION_DETAILS, EQUIPMENT_GUIDE, fmtNum, buildBuiltinRecipe, buildCustomRecipe };
 })();

@@ -99,6 +99,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @keyframes rolodexFlipNext { 0% { transform: translateY(14px) rotateX(-14deg) scale(0.97); opacity: 0.65; } 100% { transform: translateY(24px) rotateX(0deg) scale(1); opacity: 1; } }
 @keyframes rolodexFlipPrev { 0% { transform: translateY(36px) rotateX(12deg) scale(1.01); opacity: 0.7; } 100% { transform: translateY(24px) rotateX(0deg) scale(1); opacity: 1; } }
 @keyframes sheetSlideUp { 0% { transform: translateY(28px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes modalPopIn { 0% { transform: scale(0.95) translateY(8px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
 
 .anim-float { animation: svgFloat 3.8s ease-in-out infinite; }
 .anim-steam { animation: svgSteam 2.5s ease-out infinite; }
@@ -808,22 +809,33 @@ body.focus-mode .step-card.focus-active { opacity: 1; box-shadow: 0 0 0 2px var(
 .cook-overlay.open { display: flex; }
 .cook-top {
   min-height: 56px; border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(12, 14, 18, 0.84); backdrop-filter: blur(14px);
-  padding: 0.5rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  background: rgba(12, 14, 18, 0.88); backdrop-filter: blur(14px);
+  padding: 0.5rem 0.9rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem;
 }
-.cook-top .icon-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); color: #ffffff; }
+.cook-top-actions { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.cook-top .icon-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); color: #ffffff; height: 32px; padding: 0 0.65rem; font-size: 0.74rem; }
 .cook-top .icon-btn:hover { background: rgba(255, 255, 255, 0.16); }
-.cook-step-counter { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700; color: var(--accent); }
-.cook-prog-bar { flex: 1; max-width: 340px; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; }
+.cook-top .icon-btn.mic-live { background: #b91c1c; border-color: #b91c1c; color: #ffffff; }
+.cook-step-counter { font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.cook-prog-bar { flex: 1; min-width: 90px; max-width: 300px; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 999px; overflow: hidden; }
 .cook-prog-fill { height: 100%; background: var(--ok); transition: width 0.25s ease; }
-.cook-active-timers { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; padding: 0.45rem 1rem 0; }
-.cook-body { flex: 1; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 1.25rem 0.85rem; }
+.cook-active-timers { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; padding: 0.25rem 0; }
+.cook-step-pills { display: flex; gap: 0.35rem; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: none; }
+.cook-step-pills::-webkit-scrollbar { display: none; }
+.cook-step-pill {
+  appearance: none; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05);
+  color: #9ca3af; font-family: var(--font-mono); font-size: 0.69rem; font-weight: 700;
+  padding: 0.24rem 0.6rem; border-radius: 999px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.cook-step-pill.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+.cook-step-pill.done { background: rgba(5,150,105,0.22); border-color: var(--ok); color: #34d399; }
+.cook-body { flex: 1; overflow-y: auto; display: flex; align-items: flex-start; justify-content: center; padding: 1rem 0.85rem; }
 .cook-stage {
-  width: 100%; max-width: 780px;
+  width: 100%; max-width: 780px; margin: auto;
   background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.11);
-  border-radius: 20px; padding: 1.65rem; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
-  display: flex; flex-direction: column; gap: 1rem; color: #f8fafc;
+  border-radius: 20px; padding: 1.5rem; box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  display: flex; flex-direction: column; gap: 0.9rem; color: #f8fafc;
 }
 @media (max-width: 600px) { .cook-stage { padding: 1.15rem 1rem; } }
 .cook-stage-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
@@ -869,6 +881,7 @@ body.focus-mode .step-card.focus-active { opacity: 1; box-shadow: 0 0 0 2px var(
   width: 100%; max-width: 680px; max-height: 90vh; overflow-y: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
   padding: 1.25rem; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 0.85rem;
+  animation: modalPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .sticky-rail::-webkit-scrollbar, .modal-box::-webkit-scrollbar, .cmd-list::-webkit-scrollbar { width: 6px; }
 .sticky-rail::-webkit-scrollbar-thumb, .modal-box::-webkit-scrollbar-thumb, .cmd-list::-webkit-scrollbar-thumb {
@@ -882,7 +895,62 @@ body.focus-mode .step-card.focus-active { opacity: 1; box-shadow: 0 0 0 2px var(
     background: var(--border-strong); margin: 0 auto 0.4rem; flex-shrink: 0;
   }
   .seg-btn, .preset-pill, .t-btn, .done-btn { min-height: 40px; }
+  .cook-top { padding: 0.45rem 0.6rem; }
+  .cook-top-actions { width: 100%; justify-content: flex-start; }
+  .cook-top .icon-btn { flex: 1 1 auto; justify-content: center; padding: 0 0.45rem; font-size: 0.72rem; }
 }
+
+/* Always-On Active Device & Ingredients Strip + Popup Specs Modal */
+.active-setup-strip {
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 14px; padding: 0.85rem 1.05rem; margin-bottom: 1.05rem; box-shadow: var(--shadow-sm);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem;
+}
+.active-setup-info { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 0.28rem; }
+.active-setup-device { font-size: 0.84rem; font-weight: 700; color: var(--text); }
+.active-setup-cue { font-size: 0.78rem; color: var(--text-secondary); line-height: 1.45; }
+.active-setup-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
+.setup-pill {
+  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
+  padding: 0.16rem 0.52rem; border-radius: 999px; background: var(--surface-subtle);
+  border: 1px solid var(--border); color: var(--text); cursor: pointer;
+}
+.setup-pill.adapted { background: var(--accent-muted); border-color: rgba(234,88,12,0.4); color: var(--accent); }
+.setup-pill:hover { border-color: var(--accent); }
+
+.specs-modal-body { display: flex; flex-direction: column; gap: 0.9rem; }
+.specs-card {
+  background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px;
+  padding: 0.85rem 0.95rem; display: flex; flex-direction: column; gap: 0.38rem;
+}
+.specs-card.highlight { border-left: 3px solid var(--accent); }
+.specs-alt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.65rem; }
+.specs-alt-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 0.72rem 0.8rem; display: flex; flex-direction: column; gap: 0.28rem; font-size: 0.8rem;
+}
+.specs-choice-row {
+  background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 11px;
+  padding: 0.75rem 0.85rem; display: flex; flex-direction: column; gap: 0.4rem;
+}
+
+/* Interactive Voice Commands Modal */
+.voice-status-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;
+  padding: 0.7rem 0.85rem; border-radius: 12px; background: var(--surface-subtle); border: 1px solid var(--border);
+}
+.voice-cmd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.75rem; }
+.voice-cat-card {
+  background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px;
+  padding: 0.8rem; display: flex; flex-direction: column; gap: 0.5rem;
+}
+.voice-cat-title { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+.voice-chips { display: flex; flex-wrap: wrap; gap: 0.38rem; }
+.voice-chip {
+  appearance: none; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  font-size: 0.76rem; font-weight: 600; padding: 0.34rem 0.66rem; border-radius: 999px; cursor: pointer;
+}
+.voice-chip:hover { border-color: var(--accent); color: var(--accent); }
 
 .form-row { display: flex; flex-direction: column; gap: 0.3rem; }
 .form-row label { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--text-secondary); }
