@@ -4,8 +4,8 @@
   "description": "Interactive Rolodex cookbook, adaptive recipe guide, and personal recipe book manager.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f6f5f2",
-  "theme_color": "#b45309",
+  "background_color": "#060708",
+  "theme_color": "#ea580c",
   "orientation": "any",
   "icons": [
     {

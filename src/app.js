@@ -411,11 +411,10 @@
   // ---------------------------------------------------------
   function applyThemeAndChrome() {
     document.documentElement.setAttribute('data-theme', state.theme);
-    const views = getAllViews();
-    const vObj = views.find(v => v.id === state.view) || views[0];
-    document.documentElement.style.setProperty('--accent', vObj.accent);
+    document.documentElement.style.setProperty('--accent', state.theme === 'dark' ? '#f97316' : '#ea580c');
     document.body.classList.toggle('focus-mode', state.focusMode);
     document.body.classList.toggle('reduce-motion', !state.animations);
+    document.body.classList.toggle('sidebar-collapsed', !!state.sidebarCollapsed);
 
     const setSt = (id, on) => { const el = document.getElementById(id); if (el) { el.textContent = on ? 'ON' : 'OFF'; el.classList.toggle('on', on); } };
     setSt('st-focus', state.focusMode); setSt('st-motion', state.animations);
@@ -424,12 +423,27 @@
 
   function renderHeaderTabs() {
     const views = getAllViews();
-    document.getElementById('tab-bar').innerHTML = views.map(v => `
-      <button type="button" class="tab-btn ${state.view === v.id ? 'active' : ''}" data-view="${v.id}">
-        <span class="tab-dot" style="background:${v.dot}"></span>${v.label}
-      </button>
-    `).join('');
-    document.getElementById('tab-bar').querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    const sidebar = document.getElementById('sidebar-nav');
+    if (sidebar) {
+      const makeBtn = (v) => {
+        const p = (v.id === 'hub' || v.id === 'ref') ? '' : `<span class="sidebar-pct">${calcRecipeProgress(v.id).pct}%</span>`;
+        return `<button type="button" class="sidebar-btn ${state.view === v.id ? 'active' : ''}" data-view="${v.id}" title="${escapeHtml(v.label)}"><span class="sidebar-btn-left"><span class="tab-dot" style="background:${v.dot}"></span><span class="sidebar-label-txt">${v.label}</span></span>${p}</button>`;
+      };
+      const sections = [
+        { label: 'Overview', items: views.filter(v => v.id === 'hub') },
+        { label: 'Savory & Cheese', items: views.filter(v => ['r1','r2','r3','r4'].includes(v.id)) },
+        { label: 'Waffle Studio', items: views.filter(v => ['g1','g2','g3','g4'].includes(v.id)) },
+        ...(state.customRecipes.length ? [{ label: 'Your Recipes', items: views.filter(v => v.isCustom) }] : []),
+        { label: 'Guides', items: views.filter(v => v.id === 'ref') }
+      ];
+      sidebar.innerHTML = sections.map(s => `
+        <div>
+          <div class="sidebar-section-label">${s.label}</div>
+          <div class="sidebar-list">${s.items.map(makeBtn).join('')}</div>
+        </div>
+      `).join('');
+      sidebar.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    }
     document.getElementById('mobile-nav').innerHTML = views.map(v => `<option value="${v.id}" ${state.view === v.id ? 'selected' : ''}>${v.label}</option>`).join('');
   }
 
@@ -656,49 +670,84 @@
       </div>
     ` : '';
 
+    const activeTimersCount = Object.values(state.timers).filter(t => t.running).length;
+    const allIds = [...Object.keys(RECIPE_META), ...state.customRecipes.map(c => c.id)];
+    const avgPct = Math.round(allIds.reduce((a, id) => a + calcRecipeProgress(id).pct, 0) / Math.max(1, allIds.length));
+    const arcLen = Math.round((avgPct / 100) * 110);
+
     return `
-      <section class="rolodex-shell">
-        <div class="rolodex-top">
-          <div class="rolodex-title-block">
-            <div class="kicker">Interactive Rolodex Cookbook</div>
-            <h1>Comfort Kitchen &amp; Waffle Studio</h1>
+      <section class="solaris-stage">
+        <div class="solaris-top">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:0.68rem;color:#9ca3af;letter-spacing:0.06em;">STUDIO · ${allIds.length} RECIPES</div>
+            <h1 style="font-size:clamp(1.35rem,2.4vw,1.8rem);font-weight:700;line-height:1.18;">Comfort Kitchen &amp; Waffle Studio</h1>
           </div>
-          <div class="rolodex-toolbar">
-            <input type="search" class="rolodex-search" id="rolodex-search" value="${rolodexQuery}" placeholder="Filter cards (e.g. cheese, waffle)..." aria-label="Filter recipe cards" />
+          <div class="solaris-pills">
+            ${catBtns.map(b => `<button type="button" class="solaris-pill ${rolodexCat === b.id ? 'active' : ''}" data-rolodex-cat="${b.id}">${b.label}</button>`).join('')}
+          </div>
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap;">
+            <input type="search" class="solaris-search" id="rolodex-search" value="${escapeHtml(rolodexQuery)}" placeholder="Filter cards..." aria-label="Filter recipe cards" />
             <button type="button" class="icon-btn primary" id="hub-manage-btn">+ Add / Manage</button>
           </div>
         </div>
 
         ${resumeBanner}
-        <div class="rolodex-tabs">
-          ${catBtns.map(b => `<button type="button" class="seg-btn ${rolodexCat === b.id ? 'active' : ''}" data-rolodex-cat="${b.id}">${b.label}</button>`).join('')}
+
+        <div class="solaris-deck-grid">
+          <div class="rolodex-stage" id="rolodex-stage">${stageHtml}</div>
+          <div class="solaris-float-col">
+            <div class="solaris-float-card">
+              <div class="solaris-float-label">Studio Completion, %</div>
+              <div class="solaris-float-val">${avgPct}</div>
+              <svg viewBox="0 0 180 42" width="100%" height="40" fill="none" style="margin-top:0.35rem;">
+                <path d="M4 34 Q 36 28, 68 32 T 128 12 T 176 28" stroke="#9ca3af" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="128" cy="12" r="3.5" fill="#ea580c"/>
+              </svg>
+            </div>
+            <div class="solaris-float-card">
+              <div class="solaris-float-label">Active Timers</div>
+              <div class="solaris-float-val">${activeTimersCount}</div>
+              <div style="font-size:0.74rem;color:#9ca3af;margin-top:0.2rem;">Units: ${state.units.toUpperCase()}</div>
+            </div>
+          </div>
         </div>
 
-        <div class="rolodex-layout">
-          <div class="rolodex-stage" id="rolodex-stage">${stageHtml}</div>
-          <aside class="rolodex-index" aria-label="Rolodex index tabs">${indexHtml}</aside>
-        </div>
+        <div class="solaris-index-strip rolodex-index" aria-label="Rolodex index tabs">${indexHtml}</div>
       </section>
 
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Shared-Pantry Combos &amp; Pairings</h2>
-          <span class="panel-tag">Amul Cheese · Garlic · Chilies</span>
-        </div>
-        <div class="pairing-grid">
-          <div class="pairing-card">
-            <h3>Snack Night: Cheese Dip + Veggie Toast</h3>
-            <p>Grate one full Amul block: use 2 cubes as the veggie binder for <strong>Cheese Toast</strong> and the rest for <strong>Spicy Garlic Cheese Dip</strong>.</p>
+      <section class="solaris-bento">
+        <button type="button" class="bento-tile" data-open-view="${resumeRec ? resumeId : 'r1'}">
+          <div class="bento-tile-head"><span>${resumeRec ? 'Resume Cooking' : 'Quick Start · Dip'}</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-metric">${resumeRec ? resumeProg.pct + '%' : '04m'}</div>
+          <div class="bento-sub">${resumeRec ? resumeRec.title : 'Spicy Garlic Amul Cheese Dip'}</div>
+          <div class="bento-bar"><div class="bento-bar-fill" style="width:${resumeRec ? resumeProg.pct : 65}%"></div></div>
+        </button>
+
+        <button type="button" class="bento-tile" data-open-view="ref">
+          <div class="bento-tile-head"><span>Cookbook Progress</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-arc-wrap">
+            <svg viewBox="0 0 100 56" width="104" height="56" fill="none">
+              <path d="M 12 48 A 38 38 0 0 1 88 48" stroke="#e5e7eb" stroke-width="6" stroke-linecap="round"/>
+              <path d="M 12 48 A 38 38 0 0 1 88 48" stroke="#ea580c" stroke-width="6" stroke-linecap="round" stroke-dasharray="${arcLen} 120"/>
+            </svg>
+            <div class="bento-arc-num">${avgPct}%</div>
           </div>
-          <div class="pairing-card">
-            <h3>Café Dinner: Pink Pasta + Garlic Crusts</h3>
-            <p>Use the <strong>Garlic-Herb Crust Butter</strong> from Guide 03 on toasted bread slices to mop up extra <strong>Parma Rosa Pink Sauce</strong>.</p>
-          </div>
-          <div class="pairing-card">
-            <h3>Brunch Crunch: Stuffed Rösti + Dip</h3>
-            <p>Pair crisp <strong>Stuffed Cheesy Rösti</strong> wedges with warm <strong>Amul Cheese Dip</strong> or garlic mayo and pickled jalapeños.</p>
-          </div>
-        </div>
+          <div class="bento-sub" style="text-align:center;">Technique Guide &amp; Fixes</div>
+        </button>
+
+        <button type="button" class="bento-tile" data-combo="r1,r3">
+          <div class="bento-tile-head"><span>Snack Night Combo</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-metric">2</div>
+          <div class="bento-sub">Cheese Dip + Veggie Toast · Shared Amul Block</div>
+          <div class="bento-bar"><div class="bento-bar-fill dark" style="width:72%"></div></div>
+        </button>
+
+        <button type="button" class="bento-tile" data-combo="g1,g2,g3,g4">
+          <div class="bento-tile-head"><span>Waffle Breakfast Set</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-metric">25m</div>
+          <div class="bento-sub">Compote, Apple Glaze, Waffles &amp; Cooler</div>
+          <div class="bento-bar"><div class="bento-bar-fill" style="width:100%"></div></div>
+        </button>
       </section>
     `;
   }
@@ -765,8 +814,8 @@
     }).join('');
 
     const actionBtns = r.isCustom
-      ? `<button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#b91c1c;">Delete</button>`
-      : `<button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
+      ? `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#f87171;">Delete</button>`
+      : `<button type="button" class="icon-btn primary" id="hero-cook-btn">Start Cook Mode</button><button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
 
     return `
       <section class="editorial-hero">
@@ -970,6 +1019,10 @@
       stage.innerHTML = stageHtml;
       indexBox.innerHTML = indexHtml;
       bindRolodexStageAndIndex();
+      const activeIdxBtn = indexBox.querySelector('.rolodex-idx-btn.active');
+      if (activeIdxBtn && activeIdxBtn.scrollIntoView) {
+        activeIdxBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
     }
 
     function flipRolodex(delta) {
@@ -1013,13 +1066,35 @@
 
       let touchStartX = null;
       rStage.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+      rStage.addEventListener('touchmove', (e) => {
+        if (touchStartX === null) return;
+        const dx = e.changedTouches[0].screenX - touchStartX;
+        const fc = document.getElementById('rolodex-front-card');
+        if (fc && Math.abs(dx) > 6) {
+          const clamped = Math.max(-70, Math.min(70, dx * 0.45));
+          fc.style.transition = 'none';
+          fc.style.transform = `translateY(28px) translateX(${clamped}px) rotate(${clamped * 0.04}deg)`;
+        }
+      }, { passive: true });
       rStage.addEventListener('touchend', (e) => {
         if (touchStartX === null) return;
         const dx = e.changedTouches[0].screenX - touchStartX;
         touchStartX = null;
+        const fc = document.getElementById('rolodex-front-card');
+        if (fc) { fc.style.transition = ''; fc.style.transform = ''; }
         if (Math.abs(dx) > 45) flipRolodex(dx < 0 ? 1 : -1);
       }, { passive: true });
     }
+
+    const heroCookBtn = document.getElementById('hero-cook-btn');
+    if (heroCookBtn) heroCookBtn.addEventListener('click', openCookMode);
+
+    root.querySelectorAll('[data-combo]').forEach(b => b.addEventListener('click', () => {
+      state.shopPicks = b.dataset.combo.split(',');
+      saveState();
+      renderShoppingModal();
+      shopModal.classList.add('open');
+    }));
 
     const hubMgrBtn = document.getElementById('hub-manage-btn');
     if (hubMgrBtn) hubMgrBtn.addEventListener('click', () => openManagerModal(null));
@@ -1299,7 +1374,15 @@
     reader.readAsText(file);
   });
 
-  // Header & Overlay Controls
+  // Header, Sidebar & Overlay Controls
+  const collapseBtn = document.getElementById('sidebar-collapse');
+  if (collapseBtn) {
+    collapseBtn.addEventListener('click', () => {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      saveState();
+      applyThemeAndChrome();
+    });
+  }
   document.getElementById('mobile-nav').addEventListener('change', (e) => switchView(e.target.value));
   document.getElementById('cook-mode-btn').addEventListener('click', openCookMode);
   document.getElementById('cook-close').addEventListener('click', closeCookMode);
@@ -1357,13 +1440,60 @@
     Object.assign(state, JSON.parse(lastUndoSnapshot)); lastUndoSnapshot = null; saveState(); renderAll(); showToast('Reset undone.');
   });
 
+  // Command Palette (Ctrl+K / /)
+  const cmdModal = document.getElementById('cmd-modal');
+  const cmdInput = document.getElementById('cmd-input');
+  const cmdList = document.getElementById('cmd-list');
+
+  function renderCmdList(query) {
+    const q = (query || '').toLowerCase().trim();
+    const items = [
+      ...getAllViews().map(v => ({ label: v.label, tag: v.id === 'hub' ? 'Home' : (v.id === 'ref' ? 'Guide' : 'Recipe'), act: () => switchView(v.id) })),
+      { label: 'Launch Full-Screen Cook Mode', tag: 'G', act: openCookMode },
+      { label: 'Open Combined Shopping List', tag: 'Shop', act: () => { renderShoppingModal(); shopModal.classList.add('open'); } },
+      { label: 'Add / Manage Custom Recipes', tag: 'Manage', act: () => openManagerModal(null) },
+      { label: 'Toggle Obsidian / Light Theme', tag: 'D', act: () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); } }
+    ].filter(it => !q || it.label.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q));
+
+    cmdList.innerHTML = items.map((it, i) => `
+      <button type="button" class="cmd-item" data-cmd-idx="${i}">
+        <span>${escapeHtml(it.label)}</span>
+        <span class="panel-tag">${it.tag}</span>
+      </button>
+    `).join('') || '<div style="padding:0.75rem;color:var(--text-secondary);font-size:0.84rem;">No matching commands.</div>';
+
+    cmdList.querySelectorAll('[data-cmd-idx]').forEach(b => b.addEventListener('click', () => {
+      const item = items[parseInt(b.dataset.cmdIdx, 10)];
+      cmdModal.classList.remove('open');
+      if (item) item.act();
+    }));
+  }
+
+  function openCmdPalette() {
+    cmdInput.value = '';
+    renderCmdList('');
+    cmdModal.classList.add('open');
+    setTimeout(() => cmdInput.focus(), 20);
+  }
+
+  document.getElementById('cmd-trigger').addEventListener('click', openCmdPalette);
+  cmdInput.addEventListener('input', (e) => renderCmdList(e.target.value));
+  cmdModal.addEventListener('click', (e) => { if (e.target === cmdModal) cmdModal.classList.remove('open'); });
+
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      cmdModal.classList.contains('open') ? cmdModal.classList.remove('open') : openCmdPalette();
+      return;
+    }
     if (e.key === 'Escape') {
+      if (cmdModal.classList.contains('open')) { cmdModal.classList.remove('open'); return; }
       if (cookModeOpen) return closeCookMode();
       if (mgrModal.classList.contains('open')) { mgrModal.classList.remove('open'); return; }
       if (shopModal.classList.contains('open')) { shopModal.classList.remove('open'); return; }
     }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.key === '/') { e.preventDefault(); openCmdPalette(); return; }
     if (e.key === 'g' || e.key === 'G') return cookModeOpen ? closeCookMode() : openCookMode();
     if (state.view === 'hub' && !cookModeOpen && !mgrModal.classList.contains('open')) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
