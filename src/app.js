@@ -1,0 +1,1425 @@
+(function() {
+  const { AIDS, BUILTIN_VIEWS, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, buildBuiltinRecipe, buildCustomRecipe } = window.KITCHEN_DATA;
+  const STORAGE_KEY = 'comfort_kitchen_v1_state';
+  const CIRCUMFERENCE = 2 * Math.PI * 29;
+  // ---------------------------------------------------------
+  // STATE, URL HASH SYNC & HAPTICS
+  // ---------------------------------------------------------
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) { return {}; }
+  }
+
+  const state = Object.assign({
+    view: 'hub',
+    lastRecipeView: 'r1',
+    theme: 'light',
+    focusMode: false,
+    animations: true,
+    haptics: true,
+    audio: true,
+    units: 'both',
+    scales: { r1: 1, r2: 1, r3: 1, r4: 1, g1: 1, g2: 1, g3: 1, g4: 1 },
+    selections: JSON.parse(JSON.stringify(DEFAULT_SELECTIONS)),
+    customPresets: { r1: [], r2: [], r3: [], r4: [], g1: [], g2: [], g3: [], g4: [] },
+    customRecipes: [],
+    configOpen: false,
+    checks: {},
+    steps: {},
+    timers: {}
+  }, loadState());
+
+  ['r1','r2','r3','r4','g1','g2','g3','g4'].forEach(k => {
+    if (!state.scales[k]) state.scales[k] = 1;
+    if (!state.selections[k]) state.selections[k] = Object.assign({}, DEFAULT_SELECTIONS[k]);
+    if (!state.customPresets[k]) state.customPresets[k] = [];
+  });
+  if (!Array.isArray(state.customRecipes)) state.customRecipes = [];
+
+  function getAllViews() {
+    const customViews = state.customRecipes.map(cr => ({
+      id: cr.id, label: cr.title.length > 16 ? cr.title.slice(0, 15) + '…' : cr.title,
+      dot: cr.accent || '#7c3aed', accent: cr.accent || '#7c3aed', isCustom: true
+    }));
+    return [...BUILTIN_VIEWS.slice(0, 9), ...customViews, BUILTIN_VIEWS[9]];
+  }
+
+  function getRecipe(vid) {
+    if (['r1','r2','r3','r4','g1','g2','g3','g4'].includes(vid)) return buildBuiltinRecipe(vid, state.selections[vid], state.scales[vid]);
+    const cr = state.customRecipes.find(x => x.id === vid);
+    if (cr) return buildCustomRecipe(cr, state.scales[vid] || 1);
+    return null;
+  }
+
+  function applyUrlHash() {
+    const h = window.location.hash.replace(/^#/, '');
+    if (!h) return;
+    const [viewPart, queryPart] = h.split('?');
+    if (getAllViews().some(v => v.id === viewPart)) state.view = viewPart;
+    if (queryPart && state.selections[viewPart]) {
+      const params = new URLSearchParams(queryPart);
+      params.forEach((val, key) => {
+        if (key === 'scale') {
+          const sc = parseFloat(val);
+          if ([0.5, 1, 2, 3].includes(sc)) state.scales[viewPart] = sc;
+        } else if (key in state.selections[viewPart]) {
+          state.selections[viewPart][key] = val;
+        }
+      });
+    }
+  }
+  applyUrlHash();
+
+  function syncUrlHash() {
+    let hash = '#' + state.view;
+    if (state.selections[state.view]) {
+      const params = new URLSearchParams();
+      if (state.scales[state.view] !== 1) params.set('scale', String(state.scales[state.view]));
+      Object.entries(state.selections[state.view]).forEach(([k, v]) => {
+        if (v !== DEFAULT_SELECTIONS[state.view][k]) params.set(k, v);
+      });
+      const qs = params.toString();
+      if (qs) hash += '?' + qs;
+    }
+    try { history.replaceState(null, '', hash); } catch (e) {}
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    syncUrlHash();
+  }
+
+  function vibrate(pattern) {
+    if (state.haptics && navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch (e) {}
+    }
+  }
+
+  let wakeLockObj = null, toastTimeout = null, lastUndoSnapshot = null;
+  let flashedStepIds = new Set(), cookModeOpen = false, cookStepIndex = 0;
+
+  function showToast(msg, withUndo) {
+    const el = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    document.getElementById('toast-undo').style.display = withUndo ? 'inline-block' : 'none';
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => { el.classList.remove('show'); lastUndoSnapshot = null; }, withUndo ? 5000 : 2600);
+  }
+
+  function playChime() {
+    if (!state.audio) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        const t0 = ctx.currentTime + i * 0.14;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t0); osc.stop(t0 + 0.43);
+      });
+    } catch (e) {}
+  }
+
+  function speakAlert(txt) {
+    if (!state.audio || !('speechSynthesis' in window)) return;
+    try { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(txt)); } catch (e) {}
+  }
+
+  function formatMMSS(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function formatHuman(sec) {
+    const m = Math.floor(sec / 60), r = sec % 60;
+    return m === 0 ? `${r}s` : (r === 0 ? `${m}m` : `${m}m ${r}s`);
+  }
+
+  function formatQty(ing, scale) {
+    if (ing.fixed) return ing.fixed;
+    const m = ing.metric ? ing.metric(scale) : '', u = ing.us ? ing.us(scale) : '';
+    if (state.units === 'metric') return m || u;
+    if (state.units === 'us') return u || m;
+    return (m && u) ? `${m} / ${u}` : (m || u);
+  }
+
+  function handleIngredientSwap(vid, groupKey, newVal, labelText) {
+    if (state.selections[vid][groupKey] === newVal) return;
+    state.selections[vid][groupKey] = newVal;
+    const r = getRecipe(vid);
+    const refreshed = [];
+    flashedStepIds.clear();
+    [...r.prepSteps.map(s => ({ s, p: 'ps' })), ...r.cookSteps.map(s => ({ s, p: 'cs' }))].forEach(({ s, p }) => {
+      if (s.deps && s.deps.includes(groupKey)) {
+        const sid = `${vid}_${p}_${s.id}`, tid = `${vid}_t_${p}_${s.id}`;
+        flashedStepIds.add(sid);
+        if (state.steps[sid]) { delete state.steps[sid]; refreshed.push(s.title); }
+        Object.keys(state.checks).forEach(ck => { if (ck.startsWith(sid + '_c')) delete state.checks[ck]; });
+        if (state.timers[tid]) delete state.timers[tid];
+      }
+    });
+    vibrate(15);
+    saveState();
+    // Combined Shopping List Modal
+  const shopModal = document.getElementById('shopping-modal');
+  if (!Array.isArray(state.shopPicks)) state.shopPicks = ['r1', 'r3'];
+  if (!state.shopChecked) state.shopChecked = {};
+
+  function renderShoppingModal() {
+    const allRecs = [
+      ...BUILTIN_VIEWS.filter(v => v.id !== 'hub' && v.id !== 'ref'),
+      ...state.customRecipes.map(cr => ({ id: cr.id, label: cr.title }))
+    ];
+    document.getElementById('shop-recipe-picks').innerHTML = allRecs.map(v => {
+      const on = state.shopPicks.includes(v.id);
+      return `<button type="button" class="seg-btn ${on ? 'active' : ''}" data-shop-pick="${v.id}">${v.label}</button>`;
+    }).join('');
+
+    const items = [];
+    state.shopPicks.forEach(vid => {
+      const r = getRecipe(vid);
+      if (!r) return;
+      const sc = state.scales[vid] || 1;
+      r.ingredients.forEach(i => {
+        items.push({ key: `${vid}_${i.id}`, qty: formatQty(i, sc), text: i.text, from: r.title });
+      });
+    });
+
+    document.getElementById('shop-count').textContent = `${items.length} item${items.length === 1 ? '' : 's'}`;
+    document.getElementById('shop-list').innerHTML = items.length
+      ? items.map(it => {
+          const ck = !!state.shopChecked[it.key];
+          return `<li class="${ck ? 'checked' : ''}" data-shop-chk="${it.key}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${it.qty}</span>${it.text} <span style="font-size:0.74rem;color:var(--text-secondary);">(${it.from})</span></span></li>`;
+        }).join('')
+      : '<li style="color:var(--text-secondary);">Select at least one recipe above to build your shopping list.</li>';
+
+    document.querySelectorAll('[data-shop-pick]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.shopPick;
+      if (state.shopPicks.includes(id)) state.shopPicks = state.shopPicks.filter(x => x !== id);
+      else state.shopPicks.push(id);
+      saveState(); renderShoppingModal();
+    }));
+
+    document.querySelectorAll('[data-shop-chk]').forEach(li => {
+      const k = li.dataset.shopChk, cb = li.querySelector('input');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('checked', cb.checked);
+        state.shopChecked[k] = cb.checked; saveState();
+      });
+    });
+  }
+
+  document.getElementById('shopping-btn').addEventListener('click', () => { renderShoppingModal(); shopModal.classList.add('open'); });
+  document.getElementById('shop-close').addEventListener('click', () => shopModal.classList.remove('open'));
+  shopModal.addEventListener('click', (e) => { if (e.target === shopModal) shopModal.classList.remove('open'); });
+  document.getElementById('shop-copy').addEventListener('click', async () => {
+    const lines = [];
+    state.shopPicks.forEach(vid => {
+      const r = getRecipe(vid);
+      if (!r) return;
+      const sc = state.scales[vid] || 1;
+      lines.push(`\n*${r.title} (${sc}x)*`);
+      r.ingredients.forEach(i => lines.push(`- [ ] ${formatQty(i, sc)} ${i.text}`));
+    });
+    if (!lines.length) return showToast('Select at least one recipe first.');
+    try { await navigator.clipboard.writeText(lines.join('\n').trim()); showToast('Shopping list copied!'); }
+    catch (e) { showToast('Clipboard unavailable.'); }
+  });
+
+  // Mobile Bottom Bar & Cook Mode Swipe
+  document.getElementById('mob-hub').addEventListener('click', () => switchView('hub'));
+  document.getElementById('mob-cook').addEventListener('click', openCookMode);
+  document.getElementById('mob-shop').addEventListener('click', () => { renderShoppingModal(); shopModal.classList.add('open'); });
+  document.getElementById('mob-manage').addEventListener('click', () => openManagerModal(null));
+
+  const cookStage = document.getElementById('cook-stage');
+  if (cookStage) {
+    let cookSwipeX = null;
+    cookStage.addEventListener('touchstart', (e) => { cookSwipeX = e.changedTouches[0].screenX; }, { passive: true });
+    cookStage.addEventListener('touchend', (e) => {
+      if (cookSwipeX === null) return;
+      const dx = e.changedTouches[0].screenX - cookSwipeX;
+      cookSwipeX = null;
+      if (Math.abs(dx) > 55) {
+        const steps = getCurrentViewSteps();
+        if (dx < 0 && cookStepIndex < steps.length - 1) { cookStepIndex++; vibrate(10); renderCookOverlay(); }
+        else if (dx > 0 && cookStepIndex > 0) { cookStepIndex--; vibrate(10); renderCookOverlay(); }
+      }
+    }, { passive: true });
+  }
+
+  // Hide unsupported hardware/API controls so every visible button works
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) {
+    const vb = document.getElementById('voice-btn');
+    if (vb) vb.style.display = 'none';
+  }
+  if (!('wakeLock' in navigator)) {
+    const ow = document.getElementById('opt-wake');
+    if (ow) ow.style.display = 'none';
+  }
+  if (!('vibrate' in navigator)) {
+    const oh = document.getElementById('opt-haptics');
+    if (oh) oh.style.display = 'none';
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(function() {});
+  }
+  renderAll();
+    showToast(refreshed.length ? `Swapped to ${labelText} · ${refreshed.length} step(s) refreshed.` : `Adapted: ${labelText}`);
+  }
+
+  // ---------------------------------------------------------
+  // HANDS-FREE VOICE COMMANDS
+  // ---------------------------------------------------------
+  let recognition = null, voiceListening = false;
+  function toggleVoiceCommands() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = document.getElementById('voice-btn'), lbl = document.getElementById('voice-lbl');
+    if (!SpeechRec) return showToast('Voice commands require Chrome, Edge, or Brave on HTTPS/localhost.');
+    if (voiceListening && recognition) {
+      voiceListening = false; recognition.stop(); btn.classList.remove('mic-live'); lbl.textContent = 'Voice';
+      return showToast('Voice control paused.');
+    }
+    recognition = new SpeechRec();
+    recognition.continuous = true; recognition.interimResults = false; recognition.lang = 'en-US';
+    recognition.onstart = () => {
+      voiceListening = true; btn.classList.add('mic-live'); lbl.textContent = 'Listening';
+      showToast('Voice ON: Say "start timer", "pause", "next step", "mark done", or "add 30".');
+    };
+    recognition.onerror = () => { voiceListening = false; btn.classList.remove('mic-live'); lbl.textContent = 'Voice'; };
+    recognition.onend = () => { if (voiceListening) { try { recognition.start(); } catch (e) {} } };
+    recognition.onresult = (e) => {
+      const phrase = e.results[e.results.length - 1][0].transcript.toLowerCase().trim();
+      executeVoiceCommand(phrase);
+    };
+    try { recognition.start(); } catch (e) { showToast('Could not start microphone.'); }
+  }
+
+  function executeVoiceCommand(phrase) {
+    vibrate(12);
+    if (cookModeOpen) {
+      const steps = getCurrentViewSteps(), cur = steps[cookStepIndex];
+      if (!cur) return;
+      if (phrase.includes('next')) { cookStepIndex = Math.min(steps.length - 1, cookStepIndex + 1); renderCookOverlay(); }
+      else if (phrase.includes('back') || phrase.includes('previous')) { cookStepIndex = Math.max(0, cookStepIndex - 1); renderCookOverlay(); }
+      else if (phrase.includes('start') || phrase.includes('pause') || phrase.includes('stop')) { toggleTimer(cur.tid); renderCookOverlay(); }
+      else if (phrase.includes('30') || phrase.includes('thirty')) { addTimer30(cur.tid); renderCookOverlay(); }
+      else if (phrase.includes('done') || phrase.includes('verify')) { document.getElementById('cook-verify').click(); }
+      else if (phrase.includes('exit') || phrase.includes('close')) { closeCookMode(); }
+      return;
+    }
+    const activeCard = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)');
+    if (!activeCard) return;
+    const tm = activeCard.querySelector('.timer-module[data-tid]');
+    if ((phrase.includes('start') || phrase.includes('pause')) && tm) toggleTimer(tm.dataset.tid);
+    else if ((phrase.includes('30') || phrase.includes('thirty')) && tm) addTimer30(tm.dataset.tid);
+    else if (phrase.includes('done') || phrase.includes('next')) { const btn = activeCard.querySelector('.done-btn'); if (btn) btn.click(); }
+  }
+
+  // ---------------------------------------------------------
+  // FULL-SCREEN GUIDED COOK MODE
+  // ---------------------------------------------------------
+  function getCurrentViewSteps() {
+    const r = getRecipe(state.view);
+    if (!r) return [];
+    return [
+      ...r.prepSteps.map(s => ({ step: s, sid: `${state.view}_ps_${s.id}`, tid: `${state.view}_t_ps_${s.id}`, phase: 'Phase 1 · Preparation' })),
+      ...r.cookSteps.map(s => ({ step: s, sid: `${state.view}_cs_${s.id}`, tid: `${state.view}_t_cs_${s.id}`, phase: 'Phase 2 · Execution' }))
+    ];
+  }
+
+  function openCookMode() {
+    if (state.view === 'hub' || state.view === 'ref') switchView(state.lastRecipeView || 'r1');
+    const steps = getCurrentViewSteps();
+    if (!steps.length) return;
+    const firstUndone = steps.findIndex(x => !state.steps[x.sid]);
+    cookStepIndex = firstUndone >= 0 ? firstUndone : 0;
+    cookModeOpen = true;
+    document.getElementById('cook-overlay').classList.add('open');
+    renderCookOverlay();
+  }
+
+  function closeCookMode() {
+    cookModeOpen = false;
+    document.getElementById('cook-overlay').classList.remove('open');
+    renderAll();
+  }
+
+  function renderCookOverlay() {
+    if (!cookModeOpen) return;
+    const steps = getCurrentViewSteps(), item = steps[cookStepIndex];
+    if (!item) return;
+    const { step, sid, tid, phase } = item;
+    const t = ensureTimer(tid, state.view, step.title, step.seconds);
+    const isDone = !!state.steps[sid];
+
+    document.getElementById('cook-counter').textContent = `${phase.toUpperCase()} · STEP ${cookStepIndex + 1} OF ${steps.length}`;
+    document.getElementById('cook-prog-fill').style.width = `${Math.round(((cookStepIndex + 1) / steps.length) * 100)}%`;
+
+    const aidHtml = step.aid ? `<div class="visual-aid"><div class="visual-aid-svg">${step.aid.svg}</div><div class="visual-aid-text">${step.aid.text}</div></div>` : '';
+    const subHtml = (step.checks && step.checks.length)
+      ? `<ul class="sub-checks">${step.checks.map((c, ci) => {
+          const cid = `${sid}_c${ci}`, ck = !!state.checks[cid];
+          return `<li class="${ck ? 'checked' : ''}" data-cook-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span>${c}</span></li>`;
+        }).join('')}</ul>` : '';
+
+    document.getElementById('cook-stage').innerHTML = `
+      <div class="cook-stage-top"><h2>${step.title}</h2><span class="step-setting">${step.setting}</span></div>
+      <p class="cook-desc">${step.desc}</p>${aidHtml}${subHtml}
+      <div class="verify-line"><strong>Verify:</strong> <span>${step.verify}</span></div>
+      <div class="cook-timer-hero">
+        <div class="cook-timer-digits ${t.done ? 'done' : ''}" id="cook-digits">${formatMMSS(t.remainingMs)}</div>
+        <div class="cook-timer-btns">
+          <button type="button" class="cook-big-btn primary" id="cook-t-toggle">${t.running ? 'Pause' : (t.done ? 'Restart' : 'Start Timer')}</button>
+          <button type="button" class="cook-big-btn" id="cook-t-30">+30s</button>
+          <button type="button" class="cook-big-btn" id="cook-t-rst">Reset</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('cook-prev').disabled = cookStepIndex === 0;
+    document.getElementById('cook-next').textContent = cookStepIndex === steps.length - 1 ? 'Finish ✓' : 'Next Step →';
+    const vBtn = document.getElementById('cook-verify');
+    vBtn.textContent = isDone ? '✓ Step Verified' : 'Mark Step Verified';
+    vBtn.classList.toggle('ok', !isDone);
+
+    document.getElementById('cook-t-toggle').addEventListener('click', () => { toggleTimer(tid); renderCookOverlay(); });
+    document.getElementById('cook-t-30').addEventListener('click', () => { addTimer30(tid); renderCookOverlay(); });
+    document.getElementById('cook-t-rst').addEventListener('click', () => { resetTimer(tid); renderCookOverlay(); });
+
+    document.querySelectorAll('[data-cook-chk]').forEach(li => {
+      const id = li.dataset.cookChk, cb = li.querySelector('input');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('checked', cb.checked);
+        state.checks[id] = cb.checked; vibrate(10); saveState();
+      });
+    });
+  }
+
+  // ---------------------------------------------------------
+  // CHROME, PROGRESS & TIMERS
+  // ---------------------------------------------------------
+  function applyThemeAndChrome() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const views = getAllViews();
+    const vObj = views.find(v => v.id === state.view) || views[0];
+    document.documentElement.style.setProperty('--accent', vObj.accent);
+    document.body.classList.toggle('focus-mode', state.focusMode);
+    document.body.classList.toggle('reduce-motion', !state.animations);
+
+    const setSt = (id, on) => { const el = document.getElementById(id); if (el) { el.textContent = on ? 'ON' : 'OFF'; el.classList.toggle('on', on); } };
+    setSt('st-focus', state.focusMode); setSt('st-motion', state.animations);
+    setSt('st-haptics', state.haptics); setSt('st-audio', state.audio); setSt('st-theme', state.theme === 'dark');
+  }
+
+  function renderHeaderTabs() {
+    const views = getAllViews();
+    document.getElementById('tab-bar').innerHTML = views.map(v => `
+      <button type="button" class="tab-btn ${state.view === v.id ? 'active' : ''}" data-view="${v.id}">
+        <span class="tab-dot" style="background:${v.dot}"></span>${v.label}
+      </button>
+    `).join('');
+    document.getElementById('tab-bar').querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+    document.getElementById('mobile-nav').innerHTML = views.map(v => `<option value="${v.id}" ${state.view === v.id ? 'selected' : ''}>${v.label}</option>`).join('');
+  }
+
+  function switchView(viewId) {
+    state.view = viewId;
+    if (viewId !== 'hub' && viewId !== 'ref') state.lastRecipeView = viewId; saveState(); renderAll(); window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function calcRecipeProgress(vid) {
+    if (vid === 'ref' || vid === 'hub') return { done: 0, total: 0, pct: 100 };
+    const r = getRecipe(vid);
+    if (!r) return { done: 0, total: 0, pct: 0 };
+    const checkIds = [...r.equipment.map(e => `${vid}_eq_${e.id}`), ...r.ingredients.map(i => `${vid}_ing_${i.id}`), ...r.cleanup.map(c => `${vid}_cl_${c.id}`)];
+    const stepIds = [...r.prepSteps.map(s => `${vid}_ps_${s.id}`), ...r.cookSteps.map(s => `${vid}_cs_${s.id}`)];
+    const total = checkIds.length + stepIds.length;
+    const done = checkIds.filter(id => state.checks[id]).length + stepIds.filter(id => state.steps[id]).length;
+    return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+  }
+
+  function updateHeaderProgress() {
+    const p = calcRecipeProgress(state.view);
+    document.getElementById('hdr-prog-fill').style.width = p.pct + '%';
+    document.getElementById('hdr-prog-num').textContent = (state.view === 'ref' || state.view === 'hub') ? 'Studio' : `${p.pct}%`;
+    updateFocusHighlight();
+  }
+
+  function updateFocusHighlight(autoScroll) {
+    const cards = Array.from(document.querySelectorAll('.step-card'));
+    cards.forEach(c => c.classList.remove('focus-active'));
+    if (!state.focusMode) return;
+    const next = cards.find(c => !c.classList.contains('done'));
+    if (next) { next.classList.add('focus-active'); if (autoScroll) next.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }
+
+  function ensureTimer(timerId, view, label, baseSec) {
+    if (!state.timers[timerId] || state.timers[timerId].baseSec !== baseSec) {
+      state.timers[timerId] = {
+        id: timerId, view, label, short: label.length > 15 ? label.slice(0, 14) + '…' : label,
+        baseSec, totalSec: baseSec, remainingMs: baseSec * 1000, endAt: null, running: false, done: false
+      };
+    }
+    return state.timers[timerId];
+  }
+
+  function toggleTimer(tid) {
+    const t = state.timers[tid]; if (!t) return;
+    vibrate(14);
+    if (t.done || t.remainingMs <= 0) { t.remainingMs = t.totalSec * 1000; t.done = false; }
+    if (t.running) { t.remainingMs = Math.max(0, t.endAt - Date.now()); t.running = false; t.endAt = null; }
+    else { t.running = true; t.done = false; t.endAt = Date.now() + t.remainingMs; }
+    saveState(); renderTimerDOM(t);
+  }
+
+  function addTimer30(tid) {
+    const t = state.timers[tid]; if (!t) return;
+    vibrate(10); t.totalSec += 30; t.remainingMs += 30000;
+    if (t.running) t.endAt += 30000;
+    t.done = false; saveState(); renderTimerDOM(t);
+  }
+
+  function resetTimer(tid) {
+    const t = state.timers[tid]; if (!t) return;
+    t.running = false; t.done = false; t.totalSec = t.baseSec; t.remainingMs = t.baseSec * 1000; t.endAt = null;
+    saveState(); renderTimerDOM(t);
+  }
+
+  function renderTimerDOM(t) {
+    const box = document.querySelector(`.timer-module[data-tid="${t.id}"]`);
+    if (box) {
+      box.querySelector('.ring-time').textContent = formatMMSS(t.remainingMs);
+      const frac = t.totalSec > 0 ? Math.max(0, Math.min(1, t.remainingMs / (t.totalSec * 1000))) : 0;
+      box.querySelector('.ring-fg').style.strokeDashoffset = CIRCUMFERENCE * (1 - frac);
+      box.classList.toggle('running', t.running); box.classList.toggle('finished', t.done);
+      box.querySelector('[data-act="toggle"]').textContent = t.running ? 'Pause' : (t.done ? 'Again' : 'Start');
+    }
+    if (cookModeOpen) {
+      const steps = getCurrentViewSteps();
+      if (steps[cookStepIndex] && steps[cookStepIndex].tid === t.id) {
+        const dEl = document.getElementById('cook-digits');
+        if (dEl) { dEl.textContent = formatMMSS(t.remainingMs); dEl.classList.toggle('done', t.done); }
+      }
+    }
+  }
+
+  function renderStepCard(view, prefix, idx, step) {
+    const sid = `${view}_${prefix}_${step.id}`, tid = `${view}_t_${prefix}_${step.id}`;
+    const t = ensureTimer(tid, view, step.title, step.seconds);
+    const isDone = !!state.steps[sid], isFlashed = flashedStepIds.has(sid);
+    const aidHtml = step.aid ? `<div class="visual-aid"><div class="visual-aid-svg">${step.aid.svg}</div><div class="visual-aid-text">${step.aid.text}</div></div>` : '';
+    const subHtml = (step.checks && step.checks.length)
+      ? `<ul class="sub-checks">${step.checks.map((c, ci) => {
+          const cid = `${sid}_c${ci}`, ck = !!state.checks[cid];
+          return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span>${c}</span></li>`;
+        }).join('')}</ul>` : '';
+
+    return `
+      <article class="step-card ${step.adapted ? 'adapted' : ''} ${isDone ? 'done' : ''} ${isFlashed ? 'flash-updated' : ''}" data-step-card="${sid}">
+        <div>
+          <div class="step-head">
+            <span class="step-idx">${idx}</span>
+            <span class="step-title">${step.title}${step.adapted ? '<span class="adapted-dot">Adapted</span>' : ''}</span>
+            <span class="step-setting">${step.setting}</span>
+          </div>
+          <p class="step-desc">${step.desc}</p>${aidHtml}${subHtml}
+          <div class="verify-line"><strong>Verify:</strong> <span>${step.verify}</span></div>
+        </div>
+        <div class="timer-module ${t.running ? 'running' : ''} ${t.done ? 'finished' : ''}" data-tid="${tid}">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 68 68"><circle class="ring-bg" cx="34" cy="34" r="29"></circle><circle class="ring-fg" cx="34" cy="34" r="29" stroke-dasharray="${CIRCUMFERENCE}" stroke-dashoffset="0"></circle></svg>
+            <span class="ring-time">${formatMMSS(t.remainingMs)}</span>
+          </div>
+          <div class="t-row">
+            <button type="button" class="t-btn primary" data-act="toggle">${t.running ? 'Pause' : 'Start'}</button>
+            <button type="button" class="t-btn" data-act="add30">+30s</button>
+            <button type="button" class="t-btn" data-act="reset">Reset</button>
+          </div>
+          <button type="button" class="done-btn ${isDone ? 'is-done' : ''}" data-sid="${sid}">${isDone ? 'Verified' : 'Mark Done'}</button>
+        </div>
+      </article>
+    `;
+  }
+
+  // ---------------------------------------------------------
+  // VIEW RENDERERS
+  // ---------------------------------------------------------
+  let rolodexCat = 'all', rolodexQuery = '', rolodexIdx = 0, rolodexDir = null;
+
+  function getRolodexCards() {
+    const cards = [
+      { id: 'r1', cat: 'savory', num: '01', tab: '01 · Party Dip', title: 'Spicy Garlic Amul Cheese Dip', desc: 'Emulsifier-rich Amul cheese stabilized with a quick maida roux, 2-min microwave, or cream hack.', color: '#d97706' },
+      { id: 'r2', cat: 'savory', num: '02', tab: '02 · Main Pasta', title: 'Elevated Pink Sauce Pasta', desc: 'Caramelized tomato-roux base finished with grated Amul cheese and starchy pasta water.', color: '#be123c' },
+      { id: 'r3', cat: 'savory', num: '03', tab: '03 · Café Toast', title: 'Ultimate Veggie Cheese Toast', desc: 'Anti-soggy pre-toast barrier, Amul creamy binder, cheddar-mozzarella crust & garlic-herb butter.', color: '#b45309' },
+      { id: 'r4', cat: 'savory', num: '04', tab: '04 · Crispy Skillet', title: 'Stuffed Cheesy Potato Rösti', desc: 'Step 1 osmosis salt-squeeze raw potato crust stuffed with a seasoned molten Amul cheese core.', color: '#15803d' },
+      { id: 'g1', cat: 'waffle', num: '05', tab: '05 · Compote', title: 'Spiced Citrus-Cranberry Compote', desc: 'Tart, glossy berry compote balanced with cold-pressed citrus and controlled pectin set.', color: '#8f1d2c' },
+      { id: 'g2', cat: 'waffle', num: '06', tab: '06 · Warm Glaze', title: 'Caramelized Apple-Cinnamon Sauce', desc: 'Precision 6 mm diced fruit reduced in cold-pressed juice, brown butter, and cinnamon.', color: '#b45d18' },
+      { id: 'g3', cat: 'waffle', num: '07', tab: '07 · Main Base', title: 'Crisp Belgian Waffles', desc: 'Light interiors and shattery deep-pocket crusts using lump preservation and wire-rack cooling.', color: '#a36810' },
+      { id: 'g4', cat: 'waffle', num: '08', tab: '08 · Pairing', title: 'Watermelon, Lime & Mint Cooler', desc: 'Bright, non-oxidized cold-pressed cooler engineered for zero pith bitterness.', color: '#1a7450' },
+      ...state.customRecipes.map((cr, i) => ({
+        id: cr.id, cat: 'custom', num: 'C' + (i + 1), tab: cr.kicker || 'Custom Recipe',
+        title: cr.title, desc: cr.subtitle || 'Custom recipe saved in your studio.', color: cr.accent || '#7c3aed'
+      }))
+    ];
+    return cards.filter(c => {
+      if (rolodexCat !== 'all' && c.cat !== rolodexCat) return false;
+      if (rolodexQuery) {
+        const q = rolodexQuery.toLowerCase();
+        return c.title.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q) || c.tab.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }
+
+  function renderHubView() {
+    const cards = getRolodexCards();
+    if (rolodexIdx >= cards.length) rolodexIdx = 0;
+    if (rolodexIdx < 0) rolodexIdx = Math.max(0, cards.length - 1);
+
+    const active = cards[rolodexIdx];
+    const back1 = cards.length > 1 ? cards[(rolodexIdx + 1) % cards.length] : null;
+    const back2 = cards.length > 2 ? cards[(rolodexIdx + 2) % cards.length] : null;
+
+    let stageHtml = '';
+    if (!active) {
+      stageHtml = `<div class="rolodex-card front-card"><p class="rolodex-front-desc" style="margin:0;">No recipes match "<strong>${rolodexQuery}</strong>". Clear the filter or add a new recipe.</p></div>`;
+    } else {
+      const r = getRecipe(active.id);
+      const p = calcRecipeProgress(active.id);
+      const prepSec = r.prepSteps.reduce((a, s) => a + s.seconds, 0);
+      const cookSec = r.cookSteps.reduce((a, s) => a + s.seconds, 0);
+
+      stageHtml = `
+        ${back2 ? `<div class="rolodex-card back-card back-2" style="--card-accent:${back2.color}" data-rolodex-jump="${(rolodexIdx + 2) % cards.length}"><span class="rolodex-card-tab">${back2.tab}</span></div>` : ''}
+        ${back1 ? `<div class="rolodex-card back-card back-1" style="--card-accent:${back1.color}" data-rolodex-jump="${(rolodexIdx + 1) % cards.length}"><span class="rolodex-card-tab">${back1.tab}</span></div>` : ''}
+        <article class="rolodex-card front-card ${rolodexDir === 'next' ? 'flip-next' : (rolodexDir === 'prev' ? 'flip-prev' : '')}" style="--card-accent:${active.color}" id="rolodex-front-card">
+          <div class="rolodex-rings" aria-hidden="true"><span class="rolodex-ring"></span><span class="rolodex-ring"></span></div>
+          <span class="rolodex-card-tab">${active.tab}</span>
+          <div class="rolodex-front-grid">
+            <div>
+              <h2 class="rolodex-front-title">${active.title}</h2>
+              <p class="rolodex-front-desc">${active.desc}</p>
+              <div class="spec-row">
+                <span class="spec-chip">Prep ${formatHuman(prepSec)}</span>
+                <span class="spec-chip">Cook ${formatHuman(cookSec)}</span>
+                <span class="spec-chip">Yield ${r.yieldText}</span>
+                <span class="spec-chip">${p.pct}% Done</span>
+              </div>
+              <div class="rolodex-actions">
+                <button type="button" class="icon-btn primary" data-open-view="${active.id}">Open Recipe Guide →</button>
+                <button type="button" class="icon-btn" data-quick-cook="${active.id}">Start Cook Mode</button>
+              </div>
+            </div>
+            <div class="hero-visual">${r.heroSvg}</div>
+          </div>
+          <div class="rolodex-controls">
+            <button type="button" class="icon-btn" id="rolodex-prev">← Prev</button>
+            <span class="rolodex-counter">Card ${rolodexIdx + 1} of ${cards.length}</span>
+            <span class="rolodex-wheel-hint">Scroll wheel or swipe</span>
+            <button type="button" class="icon-btn" id="rolodex-next">Next →</button>
+          </div>
+        </article>
+      `;
+    }
+
+    const indexHtml = cards.map((c, idx) => `
+      <button type="button" class="rolodex-idx-btn ${idx === rolodexIdx ? 'active' : ''}" data-rolodex-jump="${idx}">
+        <span class="tab-dot" style="background:${c.color}"></span>
+        <span>${c.num} · ${c.title}</span>
+      </button>
+    `).join('');
+
+    const catBtns = [
+      { id: 'all', label: `All (${8 + state.customRecipes.length})` },
+      { id: 'savory', label: 'Savory & Cheese (4)' },
+      { id: 'waffle', label: 'Waffle Studio (4)' }
+    ];
+    if (state.customRecipes.length) catBtns.push({ id: 'custom', label: `Custom (${state.customRecipes.length})` });
+
+    const resumeId = state.lastRecipeView;
+    const resumeProg = resumeId ? calcRecipeProgress(resumeId) : { pct: 0 };
+    const resumeRec = (resumeProg.pct > 0 && resumeProg.pct < 100) ? getRecipe(resumeId) : null;
+    const resumeBanner = resumeRec ? `
+      <div class="resume-banner">
+        <span><strong>In Progress:</strong> ${resumeRec.title} (${resumeProg.pct}% complete)</span>
+        <button type="button" class="icon-btn primary" data-open-view="${resumeId}">Resume Cooking →</button>
+      </div>
+    ` : '';
+
+    return `
+      <section class="rolodex-shell">
+        <div class="rolodex-top">
+          <div class="rolodex-title-block">
+            <div class="kicker">Interactive Rolodex Cookbook</div>
+            <h1>Comfort Kitchen &amp; Waffle Studio</h1>
+          </div>
+          <div class="rolodex-toolbar">
+            <input type="search" class="rolodex-search" id="rolodex-search" value="${rolodexQuery}" placeholder="Filter cards (e.g. cheese, waffle)..." aria-label="Filter recipe cards" />
+            <button type="button" class="icon-btn primary" id="hub-manage-btn">+ Add / Manage</button>
+          </div>
+        </div>
+
+        ${resumeBanner}
+        <div class="rolodex-tabs">
+          ${catBtns.map(b => `<button type="button" class="seg-btn ${rolodexCat === b.id ? 'active' : ''}" data-rolodex-cat="${b.id}">${b.label}</button>`).join('')}
+        </div>
+
+        <div class="rolodex-layout">
+          <div class="rolodex-stage" id="rolodex-stage">${stageHtml}</div>
+          <aside class="rolodex-index" aria-label="Rolodex index tabs">${indexHtml}</aside>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Shared-Pantry Combos &amp; Pairings</h2>
+          <span class="panel-tag">Amul Cheese · Garlic · Chilies</span>
+        </div>
+        <div class="pairing-grid">
+          <div class="pairing-card">
+            <h3>Snack Night: Cheese Dip + Veggie Toast</h3>
+            <p>Grate one full Amul block: use 2 cubes as the veggie binder for <strong>Cheese Toast</strong> and the rest for <strong>Spicy Garlic Cheese Dip</strong>.</p>
+          </div>
+          <div class="pairing-card">
+            <h3>Café Dinner: Pink Pasta + Garlic Crusts</h3>
+            <p>Use the <strong>Garlic-Herb Crust Butter</strong> from Guide 03 on toasted bread slices to mop up extra <strong>Parma Rosa Pink Sauce</strong>.</p>
+          </div>
+          <div class="pairing-card">
+            <h3>Brunch Crunch: Stuffed Rösti + Dip</h3>
+            <p>Pair crisp <strong>Stuffed Cheesy Rösti</strong> wedges with warm <strong>Amul Cheese Dip</strong> or garlic mayo and pickled jalapeños.</p>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderRecipeView(vid) {
+    const r = getRecipe(vid);
+    if (!r) return renderHubView();
+    const scale = state.scales[vid] || 1;
+    const prepSec = r.prepSteps.reduce((a, s) => a + s.seconds, 0);
+    const cookSec = r.cookSteps.reduce((a, s) => a + s.seconds, 0);
+
+    let configHtml = '';
+    if (!r.isCustom) {
+      const sel = state.selections[vid];
+      const builtinBtns = BUILTIN_PRESETS[vid].map((p, idx) => `<button type="button" class="preset-pill" data-load-builtin="${idx}">${p.name}</button>`).join('');
+      const customBtns = state.customPresets[vid].map((p, idx) => `<button type="button" class="preset-pill" data-load-custom="${idx}">${p.name}<span class="preset-del" data-del-custom="${idx}" title="Delete preset">×</span></button>`).join('');
+      const cfgGroups = OPTION_GROUPS[vid].map(g => {
+        const dis = r.disabledGroups.includes(g.key);
+        return `
+          <div class="cfg-group ${dis ? 'disabled' : ''}">
+            <div class="cfg-label"><span>${g.label}</span>${dis ? '<span>Skipped</span>' : ''}</div>
+            <div class="seg-pills">
+              ${g.options.map(o => `<button type="button" class="seg-btn ${sel[g.key] === o.value ? 'active' : ''}" data-cfg-g="${g.key}" data-cfg-v="${o.value}">${o.label}</button>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+      const impactHtml = r.impacts.length
+        ? `<div class="impact-strip has-swaps"><strong>${r.impacts.length} Active Adaptation${r.impacts.length > 1 ? 's' : ''}:</strong><ul>${r.impacts.map(i => `<li>${i}</li>`).join('')}</ul></div>`
+        : `<div class="impact-strip"><strong>Standard Base Recipe:</strong> Toggle any method or ingredient above—affected steps auto-refresh.</div>`;
+
+      configHtml = `
+        <section class="config-bar ${state.configOpen ? 'expanded' : ''}" id="config-bar">
+          <div class="config-summary" id="config-toggle">
+            <div class="config-summary-left">
+              <span>Adapt Method, Ingredients &amp; Saved Presets</span>
+              <span class="config-summary-meta">(${r.impacts.length ? `${r.impacts.length} active swap${r.impacts.length > 1 ? 's' : ''}` : 'all defaults'})</span>
+            </div>
+            <span class="config-summary-meta">${state.configOpen ? 'Hide ▲' : 'Edit Swaps & Presets ▼'}</span>
+          </div>
+          <div class="config-body">
+            <div class="presets-strip">
+              <div class="presets-left"><span class="rail-row-label">Presets:</span>${builtinBtns}${customBtns}</div>
+              <button type="button" class="seg-btn" id="save-preset-btn">+ Save Current as Preset</button>
+            </div>
+            <div class="config-grid">${cfgGroups}</div>
+            ${impactHtml}
+          </div>
+        </section>
+      `;
+    }
+
+    const ingList = r.ingredients.map(i => {
+      const cid = `${vid}_ing_${i.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${formatQty(i, scale)}</span>${i.text}${i.adapted ? '<span class="adapted-dot">Adapted</span>' : ''}</span></li>`;
+    }).join('');
+    const eqList = r.equipment.map(e => {
+      const cid = `${vid}_eq_${e.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt">${e.text}${e.adapted ? '<span class="adapted-dot">Adapted</span>' : ''}</span></li>`;
+    }).join('');
+    const clList = r.cleanup.map(c => {
+      const cid = `${vid}_cl_${c.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt">${c.text}</span></li>`;
+    }).join('');
+
+    const actionBtns = r.isCustom
+      ? `<button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="edit-custom-recipe">Edit Recipe</button><button type="button" class="icon-btn" id="del-custom-recipe" style="color:#b91c1c;">Delete</button>`
+      : `<button type="button" class="icon-btn" id="copy-markdown">Copy Markdown</button><button type="button" class="icon-btn" id="clone-to-custom">Clone to Custom</button>`;
+
+    return `
+      <section class="editorial-hero">
+        <div>
+          <div class="kicker">${r.kicker}</div>
+          <h1>${r.title}</h1>
+          <p class="hero-sub">${r.subtitle}</p>
+          <div class="spec-row">
+            <span class="spec-chip">Prep ${formatHuman(prepSec)}</span>
+            <span class="spec-chip">Execute ${formatHuman(cookSec)}</span>
+            <span class="spec-chip">Yield ${r.yieldText}</span>
+            ${!r.isCustom ? `<span class="spec-chip ${r.impacts.length ? 'adapted' : ''}">${r.impacts.length ? `${r.impacts.length} Swaps Active` : `Standard · ${scale}×`}</span>` : `<span class="spec-chip">Scale ${scale}×</span>`}
+            ${actionBtns}
+          </div>
+        </div>
+        <div class="hero-visual">${r.heroSvg}</div>
+      </section>
+
+      ${configHtml}
+
+      <div class="split-layout">
+        <aside class="sticky-rail">
+          <section class="panel">
+            <div class="panel-head"><h2>Ingredients</h2><span class="panel-tag">${scale}× Batch</span></div>
+            <div class="rail-controls">
+              <div class="rail-row">
+                <span class="rail-row-label">Scale</span>
+                <div class="seg-pills">${[0.5, 1, 2, 3].map(sc => `<button type="button" class="seg-btn ${scale === sc ? 'active' : ''}" data-scale="${sc}">${sc}×</button>`).join('')}</div>
+              </div>
+              ${!r.isCustom ? `
+                <div class="rail-row">
+                  <span class="rail-row-label">Units</span>
+                  <div class="seg-pills">
+                    <button type="button" class="seg-btn ${state.units === 'metric' ? 'active' : ''}" data-unit="metric">g/ml</button>
+                    <button type="button" class="seg-btn ${state.units === 'us' ? 'active' : ''}" data-unit="us">Cups</button>
+                    <button type="button" class="seg-btn ${state.units === 'both' ? 'active' : ''}" data-unit="both">Both</button>
+                  </div>
+                </div>` : ''}
+            </div>
+            <ul class="checklist">${ingList}</ul>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Equipment</h2><span class="panel-tag">Stage First</span></div>
+            <ul class="checklist">${eqList}</ul>
+          </section>
+        </aside>
+
+        <div class="main-col">
+          <section class="panel">
+            <div class="panel-head"><h2>Phase 1 · Preparation</h2><span class="panel-tag">${formatHuman(prepSec)}</span></div>
+            <div class="step-list">${r.prepSteps.map((s, i) => renderStepCard(vid, 'ps', i + 1, s)).join('')}</div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Phase 2 · Execution</h2><span class="panel-tag">${formatHuman(cookSec)}</span></div>
+            <div class="step-list">${r.cookSteps.map((s, i) => renderStepCard(vid, 'cs', i + 1, s)).join('')}</div>
+            <div class="callout-tip"><strong>Chef's Note:</strong> ${r.tip}</div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Phase 3 · Kitchen Reset</h2><span class="panel-tag">Cleanup</span></div>
+            <ul class="checklist">${clList}</ul>
+          </section>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderReferenceView() {
+    return `
+      <section class="editorial-hero">
+        <div>
+          <div class="kicker">Visual Reference &amp; Troubleshooting</div>
+          <h1>Technique Aids, Heat Calibration &amp; Fixes</h1>
+          <p class="hero-sub">All key rules from your recipe notes: cheese emulsification, acid timing, moisture barriers, osmosis salt-squeezing, and voice/keyboard shortcuts.</p>
+          <div class="spec-row">
+            <span class="spec-chip">8 Animated Diagrams</span>
+            <span class="spec-chip">Voice Commands</span>
+            <span class="spec-chip">Troubleshooting</span>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <svg width="124" height="124" viewBox="0 0 124 124" fill="none" class="anim-float">
+            <circle cx="62" cy="62" r="52" stroke="rgba(29,78,216,0.2)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+            <rect x="24" y="26" width="76" height="72" rx="10" fill="#1d4ed8" opacity="0.1" stroke="#1d4ed8" stroke-width="2"/>
+            <line x1="36" y1="46" x2="88" y2="46" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" class="anim-sweep"/>
+            <line x1="36" y1="62" x2="76" y2="62" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="36" y1="78" x2="66" y2="78" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </section>
+
+      <div class="ref-grid">
+        <section class="panel">
+          <div class="panel-head"><h2>Heat Calibration</h2><span class="panel-tag">Stove &amp; Oven</span></div>
+          <div class="table-scroll"><table class="ref-table">
+            <thead><tr><th>Setting</th><th>Visual Cue</th><th>Used For</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Lowest Heat</strong></td><td>Tiny rim shimmer; zero bubbling</td><td>Melting Amul + cheddar cheese</td></tr>
+              <tr><td><strong>Low + Lid</strong></td><td>Gentle trapped steam</td><td>Cheese toast melt; rösti steaming</td></tr>
+              <tr><td><strong>Med-Low</strong></td><td>Butter foams gently without browning</td><td>Sautéing garlic, onions, maida roux</td></tr>
+              <tr><td><strong>180°C Air Fryer</strong></td><td>Golden-brown cheese spots</td><td>Open veggie cheese toast (4–5m)</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Shortcuts &amp; Voice Commands</h2><span class="panel-tag">Hands-Free</span></div>
+          <div class="table-scroll"><table class="ref-table">
+            <thead><tr><th>Key</th><th>Action</th><th>Voice Phrase</th></tr></thead>
+            <tbody>
+              <tr><td><span class="kbd">G</span></td><td>Open Guided Cook Mode</td><td><em>"Next step" / "Previous"</em></td></tr>
+              <tr><td><span class="kbd">Space</span></td><td>Start / Pause active timer</td><td><em>"Start timer" / "Pause"</em></td></tr>
+              <tr><td><span class="kbd">Enter</span></td><td>Verify active step</td><td><em>"Mark done" / "Add 30"</em></td></tr>
+              <tr><td><span class="kbd">F</span> / <span class="kbd">D</span></td><td>Focus Mode / Dark Theme</td><td><em>"Exit" (closes Cook Mode)</em></td></tr>
+            </tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <section class="panel" style="margin-bottom:1.2rem;">
+        <div class="panel-head"><h2>Core Technique Visual Aids (Animated)</h2><span class="panel-tag">14 Key Cues</span></div>
+        <div class="ref-grid" style="margin-bottom:0;">
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.grate.svg}</div><div class="visual-aid-text">${AIDS.grate.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.roux.svg}</div><div class="visual-aid-text">${AIDS.roux.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.acidTiming.svg}</div><div class="visual-aid-text">${AIDS.acidTiming.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.pastaWater.svg}</div><div class="visual-aid-text">${AIDS.pastaWater.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.preToast.svg}</div><div class="visual-aid-text">${AIDS.preToast.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.lidSteam.svg}</div><div class="visual-aid-text">${AIDS.lidSteam.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.saltSqueeze.svg}</div><div class="visual-aid-text">${AIDS.saltSqueeze.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.rostiSeal.svg}</div><div class="visual-aid-text">${AIDS.rostiSeal.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.pith.svg}</div><div class="visual-aid-text">${AIDS.pith.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.simmer.svg}</div><div class="visual-aid-text">${AIDS.simmer.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.nappe.svg}</div><div class="visual-aid-text">${AIDS.nappe.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.dice6mm.svg}</div><div class="visual-aid-text">${AIDS.dice6mm.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.steamCurve.svg}</div><div class="visual-aid-text">${AIDS.steamCurve.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.sandwich.svg}</div><div class="visual-aid-text">${AIDS.sandwich.text}</div></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Troubleshooting Matrix</h2><span class="panel-tag">Quick Fixes</span></div>
+        <div class="table-scroll"><table class="ref-table">
+          <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Cheese dip curdles or separates</strong></td><td>Vinegar from pickled jalapeños/paprika added to hot milk, or heat too high</td><td>Always fold pickled toppings in OFF-HEAT; melt cheese on lowest setting.</td></tr>
+            <tr><td><strong>Dip turns rubbery as it cools</strong></td><td>Melted cheese without liquid or roux</td><td>Use 1/2 tsp maida roux + 1/4 cup milk; whisk in 1 tbsp warm milk to loosen.</td></tr>
+            <tr><td><strong>Cheese toast turns soggy</strong></td><td>Wet jalapeño brine or un-toasted bread under veggies</td><td>Pat jalapeños dry on paper towel, pre-toast top side 1–2m, uncover final 1m.</td></tr>
+            <tr><td><strong>Rösti is soggy or falls apart</strong></td><td>Water left in raw grated potatoes</td><td>Toss with 1/4 tsp salt in Step 1 for 2 min, then twist dry in a towel.</td></tr>
+            <tr><td><strong>Pink sauce slides off pasta</strong></td><td>Missing starch emulsion</td><td>Toss pasta with 1/4 cup reserved starchy pasta water.</td></tr>
+            <tr><td><strong>Cranberry compote tastes bitter</strong></td><td>White citrus pith or high-heat boil</td><td>Remove peel immediately; stir in 1 tsp sugar + tiny pinch of salt.</td></tr>
+            <tr><td><strong>Waffles turn soggy after baking</strong></td><td>Stacked on a flat plate while hot</td><td>Re-crisp 60 s in hot iron or toaster, then rest single-layer on wire rack.</td></tr>
+            <tr><td><strong>Kuvings mint leaves not pressing</strong></td><td>Dropped alone on top of auger</td><td>Follow immediately with 2 firm watermelon chunks to push leaves through.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+    `;
+  }
+
+  // ---------------------------------------------------------
+  // MASTER RENDER & EVENT BINDING
+  // ---------------------------------------------------------
+  function renderAll() {
+    applyThemeAndChrome();
+    renderHeaderTabs();
+    const root = document.getElementById('app-root');
+
+    if (state.view === 'hub') root.innerHTML = renderHubView();
+    else if (state.view === 'ref') root.innerHTML = renderReferenceView();
+    else root.innerHTML = renderRecipeView(state.view);
+
+    function flipRolodex(delta) {
+      const c = getRolodexCards();
+      if (!c.length) return;
+      rolodexDir = delta > 0 ? 'next' : 'prev';
+      rolodexIdx = (rolodexIdx + delta + c.length) % c.length;
+      vibrate(10);
+      renderAll();
+      rolodexDir = null;
+    }
+
+    root.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.openView)));
+    root.querySelectorAll('[data-quick-cook]').forEach(b => b.addEventListener('click', () => {
+      switchView(b.dataset.quickCook);
+      openCookMode();
+    }));
+    root.querySelectorAll('[data-rolodex-cat]').forEach(b => b.addEventListener('click', () => {
+      rolodexCat = b.dataset.rolodexCat; rolodexIdx = 0; rolodexDir = 'next'; vibrate(10); renderAll(); rolodexDir = null;
+    }));
+    root.querySelectorAll('[data-rolodex-jump]').forEach(b => b.addEventListener('click', () => {
+      const target = parseInt(b.dataset.rolodexJump, 10) || 0;
+      rolodexDir = target >= rolodexIdx ? 'next' : 'prev';
+      rolodexIdx = target; vibrate(10); renderAll(); rolodexDir = null;
+    }));
+    const rSearch = document.getElementById('rolodex-search');
+    if (rSearch) {
+      rSearch.addEventListener('input', (e) => {
+        const pos = e.target.selectionStart;
+        rolodexQuery = e.target.value; rolodexIdx = 0; rolodexDir = null; renderAll();
+        const el = document.getElementById('rolodex-search');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      });
+    }
+    const rPrev = document.getElementById('rolodex-prev'), rNext = document.getElementById('rolodex-next');
+    if (rPrev) rPrev.addEventListener('click', () => flipRolodex(-1));
+    if (rNext) rNext.addEventListener('click', () => flipRolodex(1));
+
+    const rStage = document.getElementById('rolodex-stage');
+    if (rStage) {
+      let lastWheelAt = 0;
+      rStage.addEventListener('wheel', (e) => {
+        const c = getRolodexCards();
+        if (c.length <= 1) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastWheelAt < 120) return;
+        const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+        if (Math.abs(delta) < 4) return;
+        lastWheelAt = now;
+        flipRolodex(delta > 0 ? 1 : -1);
+      }, { passive: false });
+
+      let touchStartX = null;
+      rStage.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+      rStage.addEventListener('touchend', (e) => {
+        if (touchStartX === null) return;
+        const dx = e.changedTouches[0].screenX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(dx) > 45) flipRolodex(dx < 0 ? 1 : -1);
+      }, { passive: true });
+    }
+
+    const hubMgrBtn = document.getElementById('hub-manage-btn');
+    if (hubMgrBtn) hubMgrBtn.addEventListener('click', () => openManagerModal(null));
+
+    const copyMdBtn = document.getElementById('copy-markdown');
+    if (copyMdBtn) {
+      copyMdBtn.addEventListener('click', async () => {
+        const r = getRecipe(state.view), scale = state.scales[state.view] || 1;
+        if (!r) return;
+        const md = [
+          `# ${r.title} (${scale}x)`,
+          r.subtitle ? `_${r.subtitle}_` : '',
+          `**Yield:** ${r.yieldText}`,
+          '',
+          '## Ingredients',
+          ...r.ingredients.map(i => `- ${formatQty(i, scale)} ${i.text}`),
+          '',
+          '## Preparation',
+          ...r.prepSteps.map((s, idx) => `${idx + 1}. **${s.title}** (${s.setting}): ${s.desc}`),
+          '',
+          '## Cooking',
+          ...r.cookSteps.map((s, idx) => `${idx + 1}. **${s.title}** (${s.setting}): ${s.desc}`),
+          '',
+          `> **Chef's Note:** ${r.tip}`
+        ].filter(Boolean).join('\n');
+        try { await navigator.clipboard.writeText(md); showToast('Copied recipe as Markdown!'); }
+        catch (e) { showToast('Clipboard unavailable.'); }
+      });
+    }
+
+    const cloneBtn = document.getElementById('clone-to-custom');
+    if (cloneBtn) {
+      cloneBtn.addEventListener('click', () => {
+        const r = getRecipe(state.view), scale = state.scales[state.view] || 1;
+        if (!r) return;
+        const newId = 'c_' + Date.now().toString(36);
+        const vObj = getAllViews().find(v => v.id === state.view);
+        state.customRecipes.push({
+          id: newId,
+          title: `${r.title} (Custom)`,
+          kicker: r.kicker,
+          yieldText: r.yieldText,
+          accent: vObj ? vObj.accent : '#b45309',
+          subtitle: r.subtitle,
+          ingredients: r.ingredients.map(i => ({ qty: formatQty(i, scale), text: i.text })),
+          prepSteps: r.prepSteps.map(s => ({ title: s.title, seconds: s.seconds, desc: s.desc })),
+          cookSteps: r.cookSteps.map(s => ({ title: s.title, seconds: s.seconds, desc: s.desc })),
+          tip: r.tip
+        });
+        saveState();
+        switchView(newId);
+        showToast('Cloned to Custom Recipe! Click Edit Recipe to customize.');
+      });
+    }
+
+    const editCustomBtn = document.getElementById('edit-custom-recipe');
+    if (editCustomBtn) {
+      editCustomBtn.addEventListener('click', () => openManagerModal(state.view));
+    }
+
+    const delCustomBtn = document.getElementById('del-custom-recipe');
+    if (delCustomBtn) {
+      delCustomBtn.addEventListener('click', () => {
+        if (!confirm('Delete this custom recipe?')) return;
+        state.customRecipes = state.customRecipes.filter(x => x.id !== state.view);
+        switchView('hub');
+        showToast('Custom recipe deleted.');
+      });
+    }
+
+    const cfgToggle = document.getElementById('config-toggle');
+    if (cfgToggle) {
+      cfgToggle.addEventListener('click', () => {
+        state.configOpen = !state.configOpen; saveState();
+        document.getElementById('config-bar').classList.toggle('expanded', state.configOpen);
+        cfgToggle.querySelector('.config-summary-meta:last-child').textContent = state.configOpen ? 'Hide ▲' : 'Edit Swaps & Presets ▼';
+      });
+    }
+
+    root.querySelectorAll('[data-load-builtin]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = BUILTIN_PRESETS[state.view][parseInt(btn.dataset.loadBuiltin, 10)];
+        state.selections[state.view] = Object.assign({}, p.sel); state.scales[state.view] = p.scale;
+        vibrate(14); saveState(); renderAll(); showToast(`Loaded preset: ${p.name}`);
+      });
+    });
+
+    root.querySelectorAll('[data-load-custom]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        if (e.target.dataset.delCustom !== undefined) {
+          e.stopPropagation(); state.customPresets[state.view].splice(parseInt(e.target.dataset.delCustom, 10), 1);
+          saveState(); renderAll(); return showToast('Preset deleted.');
+        }
+        const p = state.customPresets[state.view][parseInt(btn.dataset.loadCustom, 10)];
+        state.selections[state.view] = Object.assign({}, p.sel); state.scales[state.view] = p.scale;
+        vibrate(14); saveState(); renderAll(); showToast(`Loaded preset: ${p.name}`);
+      });
+    });
+
+    const savePresetBtn = document.getElementById('save-preset-btn');
+    if (savePresetBtn) {
+      savePresetBtn.addEventListener('click', () => {
+        const name = prompt('Name this preset:');
+        if (!name || !name.trim()) return;
+        state.customPresets[state.view].push({ name: name.trim().slice(0, 28), scale: state.scales[state.view], sel: Object.assign({}, state.selections[state.view]) });
+        saveState(); renderAll(); showToast(`Saved preset: ${name.trim()}`);
+      });
+    }
+
+    root.querySelectorAll('[data-cfg-g]').forEach(btn => btn.addEventListener('click', () => handleIngredientSwap(state.view, btn.dataset.cfgG, btn.dataset.cfgV, btn.textContent)));
+    root.querySelectorAll('[data-scale]').forEach(btn => btn.addEventListener('click', () => { state.scales[state.view] = parseFloat(btn.dataset.scale); vibrate(10); saveState(); renderAll(); }));
+    root.querySelectorAll('[data-unit]').forEach(btn => btn.addEventListener('click', () => { state.units = btn.dataset.unit; saveState(); renderAll(); }));
+
+    root.querySelectorAll('li[data-chk]').forEach(li => {
+      const id = li.dataset.chk, cb = li.querySelector('input[type="checkbox"]');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('checked', cb.checked);
+        state.checks[id] = cb.checked; vibrate(8); saveState(); updateHeaderProgress();
+      });
+    });
+
+    root.querySelectorAll('.done-btn[data-sid]').forEach(btn => {
+      const sid = btn.dataset.sid, card = btn.closest('.step-card');
+      btn.addEventListener('click', () => {
+        const next = !state.steps[sid]; state.steps[sid] = next;
+        btn.classList.toggle('is-done', next); card.classList.toggle('done', next);
+        btn.textContent = next ? 'Verified' : 'Mark Done';
+        vibrate(next ? [15, 30, 15] : 10); saveState(); updateHeaderProgress();
+        if (next && state.focusMode) updateFocusHighlight(true);
+      });
+    });
+
+    root.querySelectorAll('.timer-module[data-tid]').forEach(box => {
+      const tid = box.dataset.tid, t = state.timers[tid]; if (!t) return;
+      renderTimerDOM(t);
+      box.querySelector('[data-act="toggle"]').addEventListener('click', () => toggleTimer(tid));
+      box.querySelector('[data-act="add30"]').addEventListener('click', () => addTimer30(tid));
+      box.querySelector('[data-act="reset"]').addEventListener('click', () => resetTimer(tid));
+    });
+
+    flashedStepIds.clear();
+    updateHeaderProgress();
+  }
+
+  // Global 250ms Drift-Free Ticker
+  setInterval(() => {
+    const now = Date.now(), dockChips = [];
+    let dirty = false;
+    Object.values(state.timers).forEach(t => {
+      if (t.running && t.endAt) {
+        const rem = t.endAt - now;
+        if (rem <= 0) {
+          t.remainingMs = 0; t.running = false; t.endAt = null; t.done = true; dirty = true;
+          playChime(); vibrate([70, 50, 70]); speakAlert(`${t.label} complete.`); showToast(`Timer complete: ${t.label}`);
+        } else { t.remainingMs = rem; }
+        renderTimerDOM(t);
+      }
+      if (t.running || t.done) {
+        dockChips.push(`<button type="button" class="dock-chip ${t.done ? 'done' : ''}" data-jump-tid="${t.id}" data-jump-view="${t.view}">${t.short} · ${formatMMSS(t.remainingMs)}</button>`);
+      }
+    });
+    if (dirty) saveState();
+    const dock = document.getElementById('timer-dock');
+    const mobBar = document.getElementById('mobile-timer-bar');
+    const chipsHtml = dockChips.join('');
+    dock.innerHTML = chipsHtml;
+    if (mobBar) {
+      mobBar.innerHTML = chipsHtml;
+      mobBar.classList.toggle('has-timers', dockChips.length > 0);
+    }
+    [dock, mobBar].filter(Boolean).forEach(container => {
+      container.querySelectorAll('[data-jump-tid]').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const v = chip.dataset.jumpView, tid = chip.dataset.jumpTid;
+          if (state.view !== v) switchView(v);
+          setTimeout(() => { const el = document.querySelector(`.timer-module[data-tid="${tid}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 40);
+        });
+      });
+    });
+  }, 250);
+
+  // Recipe Manager Modal Wiring
+  const mgrModal = document.getElementById('manager-modal');
+  let editingCustomId = null;
+
+  function openManagerModal(editId) {
+    editingCustomId = editId || null;
+    const saveBtn = document.getElementById('mgr-save');
+    if (editingCustomId) {
+      const cr = state.customRecipes.find(x => x.id === editingCustomId);
+      if (cr) {
+        document.getElementById('mgr-title').value = cr.title || '';
+        document.getElementById('mgr-kicker').value = cr.kicker || '';
+        document.getElementById('mgr-yield').value = cr.yieldText || '';
+        document.getElementById('mgr-accent').value = cr.accent || '#b45309';
+        document.getElementById('mgr-sub').value = cr.subtitle || '';
+        document.getElementById('mgr-ings').value = (cr.ingredients || []).map(i => `${i.qty} | ${i.text}`).join('\n');
+        document.getElementById('mgr-prep').value = (cr.prepSteps || []).map(s => `${s.title} | ${s.seconds} | ${s.desc}`).join('\n');
+        document.getElementById('mgr-cook').value = (cr.cookSteps || []).map(s => `${s.title} | ${s.seconds} | ${s.desc}`).join('\n');
+        document.getElementById('mgr-tip').value = cr.tip || '';
+        saveBtn.textContent = 'Save Changes';
+      }
+    } else {
+      ['mgr-title','mgr-kicker','mgr-yield','mgr-sub','mgr-ings','mgr-prep','mgr-cook','mgr-tip'].forEach(id => { document.getElementById(id).value = ''; });
+      saveBtn.textContent = '+ Add Recipe to Studio';
+    }
+    document.getElementById('gist-id').value = state.gistId || '';
+    document.getElementById('gist-token').value = state.gistToken || '';
+    mgrModal.classList.add('open');
+  }
+
+  document.getElementById('gist-push').addEventListener('click', async () => {
+    const token = document.getElementById('gist-token').value.trim();
+    let gistId = document.getElementById('gist-id').value.trim();
+    if (!token) return showToast('Enter a GitHub Personal Access Token (gist scope).');
+    state.gistToken = token;
+    const syncPayload = JSON.stringify({
+      customRecipes: state.customRecipes,
+      customPresets: state.customPresets,
+      shopPicks: state.shopPicks,
+      shopChecked: state.shopChecked,
+      updatedAt: new Date().toISOString()
+    }, null, 2);
+    try {
+      const url = gistId ? `https://api.github.com/gists/${gistId}` : 'https://api.github.com/gists';
+      const method = gistId ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: 'Comfort Kitchen Studio Cloud Sync',
+          public: false,
+          files: { 'comfort-kitchen-sync.json': { content: syncPayload } }
+        })
+      });
+      if (!res.ok) throw new Error('GitHub API error ' + res.status);
+      const data = await res.json();
+      state.gistId = data.id;
+      document.getElementById('gist-id').value = data.id;
+      saveState();
+      showToast('Pushed to GitHub Gist! Save Gist ID on your other device.');
+    } catch (err) {
+      showToast('Cloud Push failed. Check token & Gist ID.');
+    }
+  });
+
+  document.getElementById('gist-pull').addEventListener('click', async () => {
+    const token = document.getElementById('gist-token').value.trim();
+    const gistId = document.getElementById('gist-id').value.trim();
+    if (!gistId) return showToast('Enter your Gist ID to pull from.');
+    state.gistId = gistId;
+    if (token) state.gistToken = token;
+    try {
+      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, { headers });
+      if (!res.ok) throw new Error('GitHub API error ' + res.status);
+      const data = await res.json();
+      const file = data.files && data.files['comfort-kitchen-sync.json'];
+      if (!file || !file.content) throw new Error('Missing sync file');
+      const parsed = JSON.parse(file.content);
+      if (Array.isArray(parsed.customRecipes)) state.customRecipes = parsed.customRecipes;
+      if (parsed.customPresets) state.customPresets = Object.assign(state.customPresets, parsed.customPresets);
+      if (Array.isArray(parsed.shopPicks)) state.shopPicks = parsed.shopPicks;
+      if (parsed.shopChecked) state.shopChecked = parsed.shopChecked;
+      saveState();
+      renderAll();
+      mgrModal.classList.remove('open');
+      showToast('Pulled latest recipes & shopping list from Cloud!');
+    } catch (err) {
+      showToast('Cloud Pull failed. Check Gist ID & token.');
+    }
+  });
+
+  document.getElementById('manage-btn').addEventListener('click', () => openManagerModal(null));
+  document.getElementById('mgr-close').addEventListener('click', () => mgrModal.classList.remove('open'));
+  mgrModal.addEventListener('click', (e) => { if (e.target === mgrModal) mgrModal.classList.remove('open'); });
+
+  document.getElementById('mgr-save').addEventListener('click', () => {
+    const title = document.getElementById('mgr-title').value.trim();
+    if (!title) return showToast('Please enter a recipe title.');
+    const parseLines = (txt) => txt.split('\n').map(l => l.trim()).filter(Boolean);
+    const ingredients = parseLines(document.getElementById('mgr-ings').value).map(l => {
+      const [qty, text] = l.includes('|') ? l.split('|').map(x => x.trim()) : ['To taste', l];
+      return { qty, text };
+    });
+    const parseSteps = (txt) => parseLines(txt).map(l => {
+      const parts = l.split('|').map(x => x.trim());
+      return { title: parts[0] || 'Step', seconds: parseInt(parts[1], 10) || 120, desc: parts[2] || parts[0] };
+    });
+    const payload = {
+      id: editingCustomId || ('c_' + Date.now().toString(36)),
+      title,
+      kicker: document.getElementById('mgr-kicker').value.trim() || 'Custom Recipe',
+      yieldText: document.getElementById('mgr-yield').value.trim() || '2 servings',
+      accent: document.getElementById('mgr-accent').value,
+      subtitle: document.getElementById('mgr-sub').value.trim(),
+      ingredients: ingredients.length ? ingredients : [{ qty: '1', text: 'Main ingredient' }],
+      prepSteps: parseSteps(document.getElementById('mgr-prep').value),
+      cookSteps: parseSteps(document.getElementById('mgr-cook').value),
+      tip: document.getElementById('mgr-tip').value.trim()
+    };
+    if (editingCustomId) {
+      const idx = state.customRecipes.findIndex(x => x.id === editingCustomId);
+      if (idx >= 0) state.customRecipes[idx] = payload;
+    } else {
+      state.customRecipes.push(payload);
+    }
+    ['mgr-title','mgr-kicker','mgr-yield','mgr-sub','mgr-ings','mgr-prep','mgr-cook','mgr-tip'].forEach(id => { document.getElementById(id).value = ''; });
+    mgrModal.classList.remove('open');
+    switchView(payload.id);
+    showToast(editingCustomId ? `Updated "${title}"!` : `Added "${title}" to your Recipe Studio!`);
+    editingCustomId = null;
+  });
+
+  document.getElementById('mgr-export').addEventListener('click', () => {
+    const data = JSON.stringify({ customRecipes: state.customRecipes, customPresets: state.customPresets }, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'comfort-kitchen-recipes-backup.json';
+    a.click();
+    showToast('Exported JSON backup.');
+  });
+
+  document.getElementById('mgr-import').addEventListener('change', (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (Array.isArray(parsed.customRecipes)) state.customRecipes = parsed.customRecipes;
+        if (parsed.customPresets) state.customPresets = Object.assign(state.customPresets, parsed.customPresets);
+        saveState(); renderAll(); mgrModal.classList.remove('open');
+        showToast('Imported recipes & presets!');
+      } catch (err) { showToast('Invalid JSON backup file.'); }
+    };
+    reader.readAsText(file);
+  });
+
+  // Header & Overlay Controls
+  document.getElementById('mobile-nav').addEventListener('change', (e) => switchView(e.target.value));
+  document.getElementById('cook-mode-btn').addEventListener('click', openCookMode);
+  document.getElementById('cook-close').addEventListener('click', closeCookMode);
+  document.getElementById('cook-prev').addEventListener('click', () => { if (cookStepIndex > 0) { cookStepIndex--; vibrate(10); renderCookOverlay(); } });
+  document.getElementById('cook-next').addEventListener('click', () => {
+    const steps = getCurrentViewSteps();
+    if (cookStepIndex < steps.length - 1) { cookStepIndex++; vibrate(10); renderCookOverlay(); }
+    else closeCookMode();
+  });
+  document.getElementById('cook-verify').addEventListener('click', () => {
+    const steps = getCurrentViewSteps(), item = steps[cookStepIndex]; if (!item) return;
+    state.steps[item.sid] = !state.steps[item.sid]; vibrate([15, 30, 15]); saveState();
+    if (state.steps[item.sid] && cookStepIndex < steps.length - 1) cookStepIndex++;
+    renderCookOverlay();
+  });
+  document.getElementById('voice-btn').addEventListener('click', toggleVoiceCommands);
+
+  const pop = document.getElementById('settings-popover'), setBtn = document.getElementById('settings-btn');
+  setBtn.addEventListener('click', (e) => { e.stopPropagation(); setBtn.setAttribute('aria-expanded', String(pop.classList.toggle('open'))); });
+  document.addEventListener('click', (e) => { if (!pop.contains(e.target) && e.target !== setBtn) { pop.classList.remove('open'); setBtn.setAttribute('aria-expanded', 'false'); } });
+
+  document.getElementById('opt-focus').addEventListener('click', () => { state.focusMode = !state.focusMode; saveState(); applyThemeAndChrome(); updateFocusHighlight(true); });
+  document.getElementById('opt-motion').addEventListener('click', () => { state.animations = !state.animations; saveState(); applyThemeAndChrome(); });
+  document.getElementById('opt-haptics').addEventListener('click', () => { state.haptics = !state.haptics; saveState(); applyThemeAndChrome(); vibrate(15); });
+  document.getElementById('opt-audio').addEventListener('click', () => { state.audio = !state.audio; saveState(); applyThemeAndChrome(); });
+  document.getElementById('opt-theme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); });
+
+  document.getElementById('opt-wake').addEventListener('click', async () => {
+    const st = document.getElementById('st-wake');
+    if (!('wakeLock' in navigator)) return showToast('Wake Lock not supported.');
+    try {
+      if (wakeLockObj) { await wakeLockObj.release(); wakeLockObj = null; st.textContent = 'OFF'; st.classList.remove('on'); }
+      else { wakeLockObj = await navigator.wakeLock.request('screen'); st.textContent = 'ON'; st.classList.add('on'); showToast('Screen will stay awake.'); }
+    } catch (e) { showToast('Wake Lock unavailable.'); }
+  });
+
+  document.getElementById('opt-share').addEventListener('click', async () => {
+    pop.classList.remove('open'); syncUrlHash();
+    try { await navigator.clipboard.writeText(window.location.href); showToast('Shareable link copied.'); }
+    catch (e) { showToast('URL updated in address bar.'); }
+  });
+  document.getElementById('opt-print').addEventListener('click', () => { pop.classList.remove('open'); window.print(); });
+  document.getElementById('opt-reset').addEventListener('click', () => {
+    pop.classList.remove('open'); lastUndoSnapshot = JSON.stringify(state);
+    const v = state.view;
+    Object.keys(state.checks).forEach(k => { if (k.startsWith(v + '_')) delete state.checks[k]; });
+    Object.keys(state.steps).forEach(k => { if (k.startsWith(v + '_')) delete state.steps[k]; });
+    Object.keys(state.timers).forEach(k => { if (k.startsWith(v + '_')) delete state.timers[k]; });
+    if (DEFAULT_SELECTIONS[v]) { state.selections[v] = Object.assign({}, DEFAULT_SELECTIONS[v]); state.scales[v] = 1; }
+    saveState(); renderAll(); showToast('Current view reset.', true);
+  });
+
+  document.getElementById('toast-undo').addEventListener('click', () => {
+    if (!lastUndoSnapshot) return;
+    Object.assign(state, JSON.parse(lastUndoSnapshot)); lastUndoSnapshot = null; saveState(); renderAll(); showToast('Reset undone.');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'Escape' && cookModeOpen) return closeCookMode();
+    if (e.key === 'g' || e.key === 'G') return cookModeOpen ? closeCookMode() : openCookMode();
+    if (state.view === 'hub' && !cookModeOpen && !mgrModal.classList.contains('open')) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const c = getRolodexCards();
+        if (c.length) { rolodexDir = 'next'; rolodexIdx = (rolodexIdx + 1) % c.length; renderAll(); rolodexDir = null; }
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const c = getRolodexCards();
+        if (c.length) { rolodexDir = 'prev'; rolodexIdx = (rolodexIdx - 1 + c.length) % c.length; renderAll(); rolodexDir = null; }
+        return;
+      }
+    }
+    if (e.key === 'f' || e.key === 'F') { state.focusMode = !state.focusMode; saveState(); applyThemeAndChrome(); updateFocusHighlight(true); }
+    else if (e.key === 'd' || e.key === 'D') { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); }
+    else if (e.code === 'Space' && !e.target.closest('button')) {
+      e.preventDefault();
+      if (cookModeOpen) { const steps = getCurrentViewSteps(); if (steps[cookStepIndex]) { toggleTimer(steps[cookStepIndex].tid); renderCookOverlay(); } }
+      else { const ac = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)'); if (ac) { const tm = ac.querySelector('.timer-module[data-tid]'); if (tm) toggleTimer(tm.dataset.tid); } }
+    } else if (e.key === 'Enter' && !e.target.closest('button')) {
+      if (cookModeOpen) document.getElementById('cook-verify').click();
+      else { const ac = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)'); if (ac) { const btn = ac.querySelector('.done-btn'); if (btn) btn.click(); } }
+    }
+  });
+
+  renderAll();
+
+})();

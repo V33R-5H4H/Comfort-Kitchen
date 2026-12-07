@@ -1,0 +1,2511 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#8f1d2c" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Waffle Studio" />
+<title>Belgian Waffle Breakfast Studio — v7 Pro Kitchen Edition</title>
+<style>
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-subtle: #f1efe9;
+  --surface-done: #edf7f1;
+  --text: #181a19;
+  --text-secondary: #575c58;
+  --border: #e3dfd6;
+  --border-strong: #cfc9bc;
+  --accent: #8f1d2c;
+  --accent-muted: rgba(143, 29, 44, 0.09);
+  --ok: #1a7450;
+  --ok-muted: rgba(26, 116, 80, 0.11);
+  --warn: #a65c00;
+  --warn-muted: rgba(166, 92, 0, 0.09);
+  --info: #1d4ed8;
+  --info-muted: rgba(29, 78, 216, 0.09);
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --shadow-sm: 0 1px 3px rgba(24, 26, 25, 0.05);
+  --shadow-md: 0 8px 24px rgba(24, 26, 25, 0.08);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.18);
+  --radius: 12px;
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+  --bg: #121413;
+  --surface: #1a1d1b;
+  --surface-subtle: #222624;
+  --surface-done: #14271f;
+  --text: #ecefed;
+  --text-secondary: #98a19c;
+  --border: #2c312e;
+  --border-strong: #3d4440;
+  --accent-muted: rgba(235, 100, 118, 0.14);
+  --ok: #34d399;
+  --ok-muted: rgba(52, 211, 153, 0.14);
+  --warn: #fbbf24;
+  --warn-muted: rgba(251, 191, 36, 0.12);
+  --info: #60a5fa;
+  --info-muted: rgba(96, 165, 250, 0.14);
+  --header-bg: rgba(26, 29, 27, 0.92);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.58;
+  padding-top: 64px;
+  padding-bottom: 4rem;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------
+   SVG & UI KEYFRAME ANIMATIONS
+--------------------------------------------------------- */
+@keyframes svgFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes svgSteam { 0% { transform: translateY(4px) scaleX(0.95); opacity: 0; } 35% { opacity: 0.78; } 100% { transform: translateY(-16px) scaleX(1.12); opacity: 0; } }
+@keyframes svgBubble { 0% { transform: translateY(0) scale(0.7); opacity: 0.9; } 70% { opacity: 0.8; } 100% { transform: translateY(-18px) scale(1.25); opacity: 0; } }
+@keyframes svgPop { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.08); } 55% { transform: scale(0.96); } }
+@keyframes svgSway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes svgMelt { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.07, 0.93); } }
+@keyframes svgOrbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes svgSweepX { 0% { stroke-dashoffset: 42; opacity: 0.2; } 40%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0.2; } }
+@keyframes svgExpandPour { 0%, 15% { transform: scale(0.76); opacity: 0.75; } 55%, 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.76); opacity: 0.75; } }
+@keyframes svgAirflow { 0% { transform: translateY(-3px); opacity: 0; } 40% { opacity: 0.95; } 100% { transform: translateY(7px); opacity: 0; } }
+@keyframes svgAugerPress { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes svgPulseDot { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.18); } }
+@keyframes svgGlint { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.95; } }
+@keyframes flashAdapted { 0% { box-shadow: 0 0 0 0 rgba(29, 78, 216, 0.45); background: var(--info-muted); } 100% { box-shadow: 0 0 0 10px rgba(29, 78, 216, 0); } }
+@keyframes micPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.45); } 50% { box-shadow: 0 0 0 6px rgba(185, 28, 28, 0); } }
+
+.anim-float { animation: svgFloat 3.8s ease-in-out infinite; }
+.anim-steam { animation: svgSteam 2.5s ease-out infinite; }
+.anim-steam-d1 { animation: svgSteam 2.5s 0.7s ease-out infinite; }
+.anim-steam-d2 { animation: svgSteam 2.5s 1.4s ease-out infinite; }
+.anim-bubble { animation: svgBubble 2s ease-out infinite; }
+.anim-bubble-d1 { animation: svgBubble 2s 0.65s ease-out infinite; }
+.anim-bubble-d2 { animation: svgBubble 2.3s 1.2s ease-out infinite; }
+.anim-pop { transform-box: fill-box; transform-origin: center; animation: svgPop 2.4s ease-in-out infinite; }
+.anim-pop-d1 { transform-box: fill-box; transform-origin: center; animation: svgPop 2.4s 0.8s ease-in-out infinite; }
+.anim-sway { transform-box: fill-box; transform-origin: 15% 85%; animation: svgSway 3.2s ease-in-out infinite; }
+.anim-melt { transform-box: fill-box; transform-origin: center; animation: svgMelt 3.4s ease-in-out infinite; }
+.anim-orbit { transform-box: fill-box; transform-origin: center; animation: svgOrbit 26s linear infinite; }
+.anim-sweep { stroke-dasharray: 42; animation: svgSweepX 2.6s ease-in-out infinite; }
+.anim-pour { transform-box: fill-box; transform-origin: center; animation: svgExpandPour 3s ease-in-out infinite; }
+.anim-air { animation: svgAirflow 1.8s ease-in-out infinite; }
+.anim-air-d1 { animation: svgAirflow 1.8s 0.4s ease-in-out infinite; }
+.anim-air-d2 { animation: svgAirflow 1.8s 0.8s ease-in-out infinite; }
+.anim-press { animation: svgAugerPress 2.2s ease-in-out infinite; }
+.anim-pulse-dot { transform-box: fill-box; transform-origin: center; animation: svgPulseDot 1.8s ease-in-out infinite; }
+.anim-glint { animation: svgGlint 2.6s ease-in-out infinite; }
+.flash-updated { animation: flashAdapted 1.1s ease-out; }
+
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="anim-"] { animation: none !important; }
+}
+
+/* ---------------------------------------------------------
+   56px UNIFIED HEADER
+--------------------------------------------------------- */
+.app-header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 56px;
+  z-index: 150;
+  background: var(--header-bg);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+}
+
+.header-inner {
+  width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.header-left { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.brand-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 8px;
+  background: var(--accent); color: #fff; flex-shrink: 0;
+}
+
+.tab-bar {
+  display: flex; align-items: center; gap: 0.22rem;
+  background: var(--surface-subtle); padding: 3px; border-radius: 9px;
+  border: 1px solid var(--border); overflow-x: auto; scrollbar-width: none;
+}
+.tab-bar::-webkit-scrollbar { display: none; }
+
+.tab-btn {
+  appearance: none; border: none; background: transparent;
+  color: var(--text-secondary); font-size: 0.77rem; font-weight: 600;
+  padding: 0.33rem 0.64rem; border-radius: 6px; cursor: pointer;
+  white-space: nowrap; display: inline-flex; align-items: center; gap: 0.36rem;
+  transition: all 0.15s ease;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+.tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+.header-center { display: flex; align-items: center; gap: 0.65rem; flex: 1; justify-content: center; min-width: 0; }
+.progress-compact { display: flex; align-items: center; gap: 0.45rem; min-width: 110px; max-width: 170px; width: 100%; }
+.progress-track { flex: 1; height: 6px; background: var(--surface-subtle); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+.progress-fill { height: 100%; width: 0%; background: var(--ok); transition: width 0.3s ease; }
+.progress-num { font-family: var(--font-mono); font-size: 0.73rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+
+.timer-dock-inline { display: flex; align-items: center; gap: 0.35rem; overflow-x: auto; max-width: 260px; scrollbar-width: none; }
+.timer-dock-inline::-webkit-scrollbar { display: none; }
+.dock-chip {
+  appearance: none; border: 1px solid var(--accent); background: var(--accent-muted);
+  color: var(--accent); font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700;
+  padding: 0.2rem 0.52rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.dock-chip.done { border-color: var(--ok); background: var(--ok-muted); color: var(--ok); }
+
+.header-right { display: flex; align-items: center; gap: 0.38rem; position: relative; }
+
+.icon-btn {
+  appearance: none; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); height: 32px; padding: 0 0.62rem; border-radius: 8px;
+  font-size: 0.77rem; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 0.36rem; transition: all 0.15s ease; white-space: nowrap;
+}
+.icon-btn:hover { border-color: var(--border-strong); background: var(--surface-subtle); }
+.icon-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.icon-btn.primary:hover { filter: brightness(1.08); }
+.icon-btn.mic-live { background: #b91c1c; border-color: #b91c1c; color: #fff; animation: micPulse 1.5s infinite; }
+
+/* Settings Popover */
+.popover {
+  position: absolute; top: 42px; right: 0; width: 282px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: var(--shadow-md);
+  padding: 0.6rem; display: none; flex-direction: column; gap: 0.2rem; z-index: 200;
+}
+.popover.open { display: flex; }
+
+.pop-item {
+  appearance: none; border: none; background: transparent; color: var(--text);
+  width: 100%; padding: 0.48rem 0.62rem; border-radius: 8px;
+  font-size: 0.81rem; font-weight: 500; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.pop-item:hover { background: var(--surface-subtle); }
+.pop-item-left { display: inline-flex; align-items: center; gap: 0.52rem; }
+.pop-status {
+  font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
+  padding: 0.12rem 0.45rem; border-radius: 999px;
+  background: var(--surface-subtle); color: var(--text-secondary);
+}
+.pop-status.on { background: var(--ok-muted); color: var(--ok); }
+.pop-divider { height: 1px; background: var(--border); margin: 0.28rem 0; }
+.pop-item.danger { color: #b91c1c; }
+[data-theme="dark"] .pop-item.danger { color: #f87171; }
+
+.mobile-nav-select {
+  display: none; appearance: none; border: 1px solid var(--border);
+  background: var(--surface-subtle); color: var(--text);
+  font-size: 0.82rem; font-weight: 700; padding: 0.35rem 1.7rem 0.35rem 0.62rem; border-radius: 8px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%), linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+@media (max-width: 980px) {
+  .tab-bar { display: none; }
+  .mobile-nav-select { display: block; }
+  .progress-compact { display: none; }
+  .hide-sm { display: none; }
+}
+
+/* ---------------------------------------------------------
+   WORKSPACE, HERO & CONFIGURATOR
+--------------------------------------------------------- */
+.workspace { max-width: 1260px; margin: 0 auto; padding: 1.25rem 1rem 0; }
+
+.editorial-hero {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1.45rem 1.7rem; box-shadow: var(--shadow-sm);
+  display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; align-items: center; margin-bottom: 1.2rem;
+}
+@media (max-width: 700px) {
+  .editorial-hero { grid-template-columns: 1fr; }
+  .hero-visual { justify-self: center; order: -1; }
+}
+
+.kicker { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 0.3rem; }
+.editorial-hero h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; margin-bottom: 0.4rem; }
+.hero-sub { color: var(--text-secondary); font-size: 0.9rem; max-width: 66ch; margin-bottom: 0.85rem; }
+.spec-row { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+
+.spec-chip {
+  font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
+  background: var(--surface-subtle); border: 1px solid var(--border);
+  padding: 0.24rem 0.6rem; border-radius: 6px; color: var(--text);
+}
+.spec-chip.adapted { background: var(--info-muted); border-color: rgba(29, 78, 216, 0.28); color: var(--info); }
+
+.hero-visual {
+  width: 152px; height: 152px; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 0.4rem; overflow: hidden;
+}
+
+/* Configurator + Presets Drawer */
+.config-bar {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  margin-bottom: 1.2rem; box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.config-summary {
+  padding: 0.72rem 1.15rem; display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75rem; flex-wrap: wrap; cursor: pointer; user-select: none;
+}
+.config-summary:hover { background: var(--surface-subtle); }
+.config-summary-left { display: flex; align-items: center; gap: 0.6rem; font-size: 0.84rem; font-weight: 600; }
+.config-summary-meta { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); }
+.config-body { border-top: 1px solid var(--border); padding: 1.05rem 1.15rem; display: none; }
+.config-bar.expanded .config-body { display: block; }
+
+.presets-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem;
+  padding: 0.65rem 0.8rem; background: var(--surface-subtle); border: 1px solid var(--border);
+  border-radius: 9px; margin-bottom: 0.9rem;
+}
+.presets-left { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.preset-pill {
+  appearance: none; border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--text); font-size: 0.74rem; font-weight: 600;
+  padding: 0.26rem 0.58rem; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;
+}
+.preset-pill:hover { border-color: var(--accent); color: var(--accent); }
+.preset-del { font-weight: 800; opacity: 0.6; margin-left: 2px; }
+.preset-del:hover { opacity: 1; color: #b91c1c; }
+
+.config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; margin-bottom: 0.9rem; }
+.cfg-group { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 9px; padding: 0.7rem 0.8rem; }
+.cfg-group.disabled { opacity: 0.45; pointer-events: none; }
+.cfg-label {
+  font-size: 0.71rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--text-secondary); margin-bottom: 0.42rem; display: flex; justify-content: space-between;
+}
+.seg-pills { display: flex; flex-wrap: wrap; gap: 0.34rem; }
+
+.seg-btn {
+  appearance: none; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 0.76rem; font-weight: 600;
+  padding: 0.28rem 0.6rem; border-radius: 6px; cursor: pointer; transition: all 0.15s ease;
+}
+.seg-btn:hover { border-color: var(--accent); color: var(--accent); }
+.seg-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.impact-strip {
+  font-size: 0.82rem; padding: 0.68rem 0.88rem; border-radius: 8px;
+  background: var(--surface-subtle); border-left: 3px solid var(--ok);
+}
+.impact-strip.has-swaps { background: var(--info-muted); border-left-color: var(--info); }
+.impact-strip ul { margin-top: 0.28rem; padding-left: 1.15rem; }
+
+/* ---------------------------------------------------------
+   PARALLEL 4-LANE INTERACTIVE GANTT TIMELINE (MASTER HUB)
+--------------------------------------------------------- */
+.gantt-panel { margin-bottom: 1.25rem; }
+.gantt-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+  margin-bottom: 0.9rem; padding: 0.65rem 0.85rem; background: var(--surface-subtle);
+  border: 1px solid var(--border); border-radius: 9px;
+}
+.gantt-clock {
+  font-family: var(--font-mono); font-size: 1.08rem; font-weight: 800; color: var(--accent);
+  min-width: 112px;
+}
+.gantt-scrubber { flex: 1; min-width: 150px; accent-color: var(--accent); cursor: pointer; }
+
+.gantt-wrap { overflow-x: auto; padding-bottom: 0.4rem; }
+.gantt-board { min-width: 680px; position: relative; }
+
+.gantt-axis {
+  display: grid; grid-template-columns: 138px 1fr; margin-bottom: 0.35rem;
+  font-family: var(--font-mono); font-size: 0.69rem; color: var(--text-secondary);
+}
+.gantt-ticks { display: flex; justify-content: space-between; padding: 0 2px; }
+
+.gantt-lanes { position: relative; display: flex; flex-direction: column; gap: 0.5rem; }
+.gantt-lane { display: grid; grid-template-columns: 138px 1fr; align-items: center; gap: 0.6rem; }
+.lane-label {
+  font-size: 0.77rem; font-weight: 700; display: flex; align-items: center; gap: 0.4rem;
+  color: var(--text);
+}
+.lane-track {
+  position: relative; height: 32px; background: var(--surface-subtle);
+  border: 1px solid var(--border); border-radius: 7px; overflow: hidden;
+}
+
+.gantt-bar {
+  position: absolute; top: 3px; bottom: 3px; border-radius: 5px;
+  color: #fff; font-size: 0.7rem; font-weight: 700;
+  display: flex; align-items: center; padding: 0 0.45rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  cursor: pointer; border: none; transition: filter 0.15s ease, transform 0.15s ease;
+}
+.gantt-bar:hover { filter: brightness(1.1); }
+.gantt-bar.active-now { box-shadow: 0 0 0 2px var(--text); z-index: 3; }
+
+.gantt-playhead {
+  position: absolute; top: -4px; bottom: -4px; width: 2px;
+  background: var(--accent); pointer-events: none; z-index: 5;
+  left: 0%;
+}
+.gantt-playhead::before {
+  content: ''; position: absolute; top: -4px; left: -4px;
+  width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+}
+
+.gantt-now-banner {
+  margin-top: 0.75rem; padding: 0.6rem 0.85rem; border-radius: 8px;
+  background: var(--surface-subtle); border: 1px solid var(--border);
+  font-size: 0.82rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
+}
+
+/* ---------------------------------------------------------
+   SPLIT-PANE LAYOUT & STEPS
+--------------------------------------------------------- */
+.split-layout { display: grid; grid-template-columns: 330px 1fr; gap: 1.3rem; align-items: start; }
+@media (max-width: 960px) { .split-layout { grid-template-columns: 1fr; } }
+
+.sticky-rail {
+  position: sticky; top: 72px; display: flex; flex-direction: column; gap: 1rem;
+  max-height: calc(100vh - 88px); overflow-y: auto; padding-right: 2px;
+}
+@media (max-width: 960px) { .sticky-rail { position: static; max-height: none; overflow: visible; } }
+
+.panel {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1.15rem 1.25rem; box-shadow: var(--shadow-sm);
+}
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding-bottom: 0.62rem; margin-bottom: 0.78rem; border-bottom: 1px solid var(--border);
+}
+.panel-head h2 { font-size: 0.94rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; }
+.panel-tag {
+  font-family: var(--font-mono); font-size: 0.69rem; font-weight: 600; text-transform: uppercase;
+  color: var(--text-secondary); background: var(--surface-subtle);
+  padding: 0.14rem 0.48rem; border-radius: 5px; border: 1px solid var(--border);
+}
+
+.rail-controls { display: flex; flex-direction: column; gap: 0.55rem; margin-bottom: 0.8rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--border); }
+.rail-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.rail-row-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+
+.checklist { list-style: none; }
+.checklist li {
+  display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.46rem 0.4rem;
+  border-bottom: 1px solid var(--surface-subtle); border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+}
+.checklist li:last-child { border-bottom: none; }
+.checklist li:hover { background: var(--surface-subtle); }
+.checklist input[type="checkbox"] { accent-color: var(--ok); width: 16px; height: 16px; margin-top: 0.2rem; cursor: pointer; flex-shrink: 0; }
+.checklist li.checked { background: var(--surface-done); }
+.checklist li.checked .chk-txt { text-decoration: line-through; color: var(--text-secondary); }
+
+.qty {
+  font-family: var(--font-mono); font-size: 0.78rem; font-weight: 700;
+  color: var(--accent); background: var(--accent-muted);
+  padding: 0.05rem 0.36rem; border-radius: 5px; margin-right: 0.24rem; white-space: nowrap;
+}
+.adapted-dot {
+  display: inline-block; font-family: var(--font-mono); font-size: 0.63rem; font-weight: 700;
+  text-transform: uppercase; color: var(--info); background: var(--info-muted);
+  padding: 0.04rem 0.34rem; border-radius: 4px; margin-left: 0.3rem; vertical-align: middle;
+}
+
+.main-col { display: flex; flex-direction: column; gap: 1.2rem; }
+.step-list { display: flex; flex-direction: column; gap: 0.92rem; }
+
+.step-card {
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: 10px; padding: 1.05rem 1.15rem;
+  display: grid; grid-template-columns: 1fr auto; gap: 1.1rem; align-items: start;
+  transition: opacity 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.step-card.adapted { border-left-color: var(--info); }
+.step-card.done { background: var(--surface-done); border-color: rgba(26, 116, 80, 0.28); border-left-color: var(--ok); }
+body.focus-mode .step-card { opacity: 0.36; }
+body.focus-mode .step-card.focus-active { opacity: 1; box-shadow: 0 0 0 2px var(--accent-muted), var(--shadow-md); border-color: var(--accent); }
+@media (max-width: 680px) { .step-card { grid-template-columns: 1fr; } }
+
+.step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.48rem; margin-bottom: 0.4rem; }
+.step-idx {
+  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700;
+  width: 24px; height: 24px; border-radius: 6px; background: var(--surface-subtle);
+  border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.step-card.done .step-idx { background: var(--ok); border-color: var(--ok); color: #fff; }
+.step-title { font-weight: 700; font-size: 0.97rem; }
+.step-setting {
+  font-family: var(--font-mono); font-size: 0.71rem; font-weight: 600;
+  color: var(--text-secondary); background: var(--surface-subtle);
+  border: 1px solid var(--border); padding: 0.13rem 0.48rem; border-radius: 5px;
+}
+.step-desc { font-size: 0.88rem; margin-bottom: 0.58rem; }
+
+.visual-aid {
+  margin: 0.48rem 0 0.62rem; padding: 0.62rem 0.82rem;
+  background: var(--surface-subtle); border: 1px solid var(--border);
+  border-radius: 8px; display: flex; align-items: center; gap: 0.82rem; flex-wrap: wrap;
+}
+.visual-aid-svg {
+  flex-shrink: 0; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.visual-aid-text { flex: 1; min-width: 180px; font-size: 0.79rem; color: var(--text-secondary); line-height: 1.44; }
+.visual-aid-text strong { color: var(--text); }
+
+.sub-checks { list-style: none; display: flex; flex-direction: column; gap: 0.26rem; margin-bottom: 0.52rem; }
+.sub-checks li { display: flex; align-items: flex-start; gap: 0.48rem; font-size: 0.83rem; cursor: pointer; }
+.sub-checks input[type="checkbox"] { accent-color: var(--ok); width: 15px; height: 15px; margin-top: 0.22rem; cursor: pointer; }
+.sub-checks li.checked span { text-decoration: line-through; color: var(--text-secondary); }
+
+.verify-line {
+  font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: flex-start;
+  gap: 0.4rem; padding-top: 0.34rem; border-top: 1px dashed var(--border);
+}
+.verify-line strong { color: var(--ok); }
+
+/* Timer Module */
+.timer-module {
+  width: 164px; background: var(--surface-subtle); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.7rem; display: flex; flex-direction: column; align-items: center; gap: 0.46rem;
+}
+.timer-module.running { border-color: var(--accent); background: var(--surface); }
+.timer-module.finished { border-color: var(--ok); background: var(--surface-done); }
+.ring-wrap { position: relative; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center; }
+.ring-wrap svg { transform: rotate(-90deg); width: 68px; height: 68px; }
+.ring-bg { fill: none; stroke: var(--border); stroke-width: 5; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+.timer-module.finished .ring-fg { stroke: var(--ok); }
+.ring-time { position: absolute; font-family: var(--font-mono); font-size: 0.87rem; font-weight: 700; }
+.t-row { display: flex; gap: 0.28rem; width: 100%; justify-content: center; }
+.t-btn {
+  appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-size: 0.71rem; font-weight: 600; padding: 0.25rem 0.46rem; border-radius: 6px; cursor: pointer;
+}
+.t-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.done-btn {
+  width: 100%; appearance: none; border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-secondary); font-size: 0.72rem; font-weight: 600; padding: 0.3rem 0.45rem; border-radius: 6px; cursor: pointer;
+}
+.done-btn.is-done { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+.callout-tip {
+  margin-top: 0.88rem; padding: 0.78rem 0.95rem; border-radius: 9px;
+  background: var(--warn-muted); border-left: 3px solid var(--warn); font-size: 0.84rem;
+}
+
+/* Hub Tiles & Reference */
+.hub-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-bottom: 1.2rem; }
+.hub-tile {
+  appearance: none; text-align: left; background: var(--surface); border: 1px solid var(--border);
+  border-top: 3px solid var(--tile-accent); border-radius: var(--radius); padding: 1rem 1.1rem;
+  cursor: pointer; display: flex; flex-direction: column; gap: 0.38rem; box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease; color: var(--text);
+}
+.hub-tile:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+.tile-kicker { font-family: var(--font-mono); font-size: 0.69rem; font-weight: 700; color: var(--tile-accent); text-transform: uppercase; }
+.tile-name { font-family: var(--font-serif); font-size: 1.03rem; font-weight: 700; }
+.tile-desc { font-size: 0.79rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
+.tile-bar { height: 5px; background: var(--surface-subtle); border-radius: 999px; overflow: hidden; margin-top: auto; }
+.tile-fill { height: 100%; background: var(--tile-accent); transition: width 0.3s ease; }
+.tile-foot { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.71rem; color: var(--text-secondary); margin-top: 0.22rem; }
+
+.ref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.1rem; margin-bottom: 1.2rem; }
+.ref-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+.ref-table th {
+  text-align: left; font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--text-secondary); padding: 0.52rem 0.62rem; border-bottom: 1px solid var(--border); background: var(--surface-subtle);
+}
+.ref-table td { padding: 0.58rem 0.62rem; border-bottom: 1px solid var(--surface-subtle); vertical-align: top; }
+.kbd {
+  font-family: var(--font-mono); font-size: 0.71rem; font-weight: 700;
+  padding: 0.12rem 0.4rem; border-radius: 5px; background: var(--surface-subtle); border: 1px solid var(--border-strong);
+}
+
+/* ---------------------------------------------------------
+   FULL-SCREEN GUIDED COOK MODE OVERLAY
+--------------------------------------------------------- */
+.cook-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: var(--bg); display: none; flex-direction: column;
+}
+.cook-overlay.open { display: flex; }
+
+.cook-top {
+  height: 58px; border-bottom: 1px solid var(--border); background: var(--surface);
+  padding: 0 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+.cook-step-counter { font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--accent); }
+.cook-prog-bar { flex: 1; max-width: 360px; height: 7px; background: var(--surface-subtle); border-radius: 999px; overflow: hidden; }
+.cook-prog-fill { height: 100%; background: var(--ok); transition: width 0.25s ease; }
+
+.cook-body {
+  flex: 1; overflow-y: auto; display: flex; align-items: center; justify-content: center;
+  padding: 1.5rem 1rem;
+}
+.cook-stage {
+  width: 100%; max-width: 780px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 18px; padding: 2rem; box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; gap: 1.15rem;
+}
+.cook-stage-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.cook-stage h2 { font-family: var(--font-serif); font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.2; }
+.cook-desc { font-size: 1.05rem; line-height: 1.6; }
+
+.cook-timer-hero {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem 1.25rem; border-radius: 14px; background: var(--surface-subtle); border: 1px solid var(--border);
+}
+.cook-timer-digits {
+  font-family: var(--font-mono); font-size: clamp(2.4rem, 6vw, 3.2rem);
+  font-weight: 800; letter-spacing: -0.02em; color: var(--accent);
+}
+.cook-timer-digits.done { color: var(--ok); }
+.cook-timer-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.cook-big-btn {
+  appearance: none; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  font-size: 0.92rem; font-weight: 700; padding: 0.65rem 1.15rem; border-radius: 10px; cursor: pointer;
+}
+.cook-big-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cook-big-btn.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+
+.cook-bottom {
+  height: 70px; border-top: 1px solid var(--border); background: var(--surface);
+  padding: 0 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+}
+
+/* Toast with Undo */
+.toast {
+  position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 400;
+  background: var(--text); color: var(--bg); padding: 0.68rem 1rem; border-radius: 10px;
+  font-size: 0.82rem; font-weight: 500; box-shadow: var(--shadow-md);
+  display: flex; align-items: center; gap: 0.75rem;
+  opacity: 0; transform: translateY(12px); pointer-events: none; transition: all 0.2s ease;
+}
+.toast.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.toast-undo {
+  appearance: none; border: 1px solid rgba(255,255,255,0.35); background: transparent;
+  color: inherit; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 6px; cursor: pointer;
+}
+
+@media print {
+  .app-header, .config-bar, .timer-module, .toast, .rail-controls, .cook-overlay, .gantt-controls { display: none !important; }
+  body { padding-top: 0; background: #fff; color: #000; }
+  .split-layout { grid-template-columns: 240px 1fr; gap: 1rem; }
+  .sticky-rail { position: static; max-height: none; }
+  .panel, .editorial-hero, .step-card { box-shadow: none; break-inside: avoid; border-color: #ccc; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="header-left">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      </div>
+      <nav class="tab-bar" id="tab-bar" aria-label="Recipe views"></nav>
+      <select class="mobile-nav-select" id="mobile-nav" aria-label="Switch recipe view"></select>
+    </div>
+
+    <div class="header-center">
+      <div class="progress-compact" title="Current view completion">
+        <div class="progress-track"><div class="progress-fill" id="hdr-prog-fill"></div></div>
+        <span class="progress-num" id="hdr-prog-num">0%</span>
+      </div>
+      <div class="timer-dock-inline" id="timer-dock" aria-live="polite"></div>
+    </div>
+
+    <div class="header-right">
+      <button type="button" class="icon-btn primary" id="cook-mode-btn" title="Launch Full-Screen Guided Cook Mode (G)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span class="hide-sm">Cook Mode</span>
+      </button>
+      <button type="button" class="icon-btn" id="voice-btn" title="Hands-Free Voice Commands">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        <span class="hide-sm" id="voice-lbl">Voice</span>
+      </button>
+      <button type="button" class="icon-btn" id="settings-btn" aria-haspopup="true" aria-expanded="false" title="Kitchen Controls & Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+
+      <div class="popover" id="settings-popover" role="menu">
+        <button type="button" class="pop-item" id="opt-focus">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>Focus Mode (F)</span>
+          <span class="pop-status" id="st-focus">OFF</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-motion">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>SVG Animations</span>
+          <span class="pop-status on" id="st-motion">ON</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-haptics">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M2 8v8M22 8v8"/></svg>Touch Haptics</span>
+          <span class="pop-status on" id="st-haptics">ON</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-wake">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>Screen Wake Lock</span>
+          <span class="pop-status" id="st-wake">OFF</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-audio">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Chime &amp; Voice</span>
+          <span class="pop-status on" id="st-audio">ON</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-theme">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>Dark Theme (D)</span>
+          <span class="pop-status" id="st-theme">OFF</span>
+        </button>
+        <div class="pop-divider"></div>
+        <button type="button" class="pop-item" id="opt-share">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Copy Shareable Link</span>
+          <span class="pop-status">URL</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-print">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print Kitchen Card</span>
+          <span class="pop-status">A4</span>
+        </button>
+        <div class="pop-divider"></div>
+        <button type="button" class="pop-item danger" id="opt-reset">
+          <span class="pop-item-left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>Reset Current View</span>
+          <span class="pop-status">Undoable</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="workspace" id="app-root"></main>
+
+<!-- Full-Screen Guided Cook Mode Overlay -->
+<div class="cook-overlay" id="cook-overlay" role="dialog" aria-modal="true" aria-label="Guided Cook Mode">
+  <div class="cook-top">
+    <span class="cook-step-counter" id="cook-counter">STEP 1 OF 6</span>
+    <div class="cook-prog-bar"><div class="cook-prog-fill" id="cook-prog-fill"></div></div>
+    <button type="button" class="icon-btn" id="cook-close">Exit (Esc)</button>
+  </div>
+  <div class="cook-body">
+    <div class="cook-stage" id="cook-stage"></div>
+  </div>
+  <div class="cook-bottom">
+    <button type="button" class="cook-big-btn" id="cook-prev">← Previous</button>
+    <button type="button" class="cook-big-btn ok" id="cook-verify">Mark Step Verified</button>
+    <button type="button" class="cook-big-btn primary" id="cook-next">Next Step →</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button type="button" class="toast-undo" id="toast-undo" style="display:none;">Undo</button>
+</div>
+
+<script>
+(function() {
+  // ---------------------------------------------------------
+  // DYNAMIC PWA MANIFEST INJECTION (Offline-ready metadata)
+  // ---------------------------------------------------------
+  try {
+    const manifest = {
+      name: 'Belgian Waffle Breakfast Studio',
+      short_name: 'Waffle Studio',
+      start_url: '.',
+      display: 'standalone',
+      background_color: '#f6f5f2',
+      theme_color: '#8f1d2c',
+      icons: [{
+        src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#8f1d2c"/><rect x="40" y="44" width="112" height="104" rx="18" fill="#e09f3e"/></svg>'),
+        sizes: '192x192', type: 'image/svg+xml'
+      }]
+    };
+    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = URL.createObjectURL(blob);
+    document.head.appendChild(link);
+  } catch (e) {}
+
+  const STORAGE_KEY = 'waffle_studio_v7_state';
+  const CIRCUMFERENCE = 2 * Math.PI * 29;
+
+  // ---------------------------------------------------------
+  // ANIMATED TECHNICAL VISUAL AIDS
+  // ---------------------------------------------------------
+  const AIDS = {
+    pith: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <path d="M13 48 A36 36 0 0 1 85 48" stroke="#e8751a" stroke-width="7" stroke-linecap="round"/>
+        <path d="M20 48 A29 29 0 0 1 78 48" stroke="#dedad2" stroke-width="6"/>
+        <path d="M26 48 A23 23 0 0 1 72 48" fill="#f7b731"/>
+        <path d="M24 14 Q49 4 74 14" stroke="#1a7450" stroke-width="2.2" stroke-linecap="round" class="anim-sweep"/>
+        <text x="49" y="8" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1a7450">OUTER ZEST ONLY</text>
+        <text x="49" y="31" text-anchor="middle" font-size="6.3" font-weight="700" fill="#8f1d2c">AVOID WHITE PITH</text>
+      </svg>`,
+      text: '<strong>Peel Depth Guide:</strong> Shave only the colored oil-rich outer skin. White spongy pith releases bitter limonin when simmered.'
+    },
+    simmer: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <rect x="6" y="22" width="25" height="28" rx="4" fill="#f1efe9" stroke="#cfc9bc"/>
+        <circle cx="18" cy="40" r="1.5" fill="#8f1d2c" class="anim-pulse-dot"/>
+        <text x="18" y="16" text-anchor="middle" font-size="6.3" fill="#575c58">TOO LOW</text>
+        <rect x="36.5" y="22" width="25" height="28" rx="4" fill="#edf7f1" stroke="#1a7450" stroke-width="1.5"/>
+        <circle cx="44" cy="44" r="2.1" fill="#1a7450" class="anim-bubble"/>
+        <circle cx="53" cy="42" r="1.8" fill="#1a7450" class="anim-bubble-d1"/>
+        <circle cx="48" cy="45" r="1.6" fill="#1a7450" class="anim-bubble-d2"/>
+        <text x="49" y="16" text-anchor="middle" font-size="6.4" font-weight="700" fill="#1a7450">3/10 IDEAL</text>
+        <rect x="67" y="22" width="25" height="28" rx="4" fill="#fdecec" stroke="#b91c1c"/>
+        <circle cx="75" cy="42" r="3.2" fill="#b91c1c" class="anim-bubble"/>
+        <circle cx="84" cy="40" r="3.6" fill="#b91c1c" class="anim-bubble-d1"/>
+        <text x="79" y="16" text-anchor="middle" font-size="6.3" fill="#b91c1c">SCORCHES</text>
+      </svg>`,
+      text: '<strong>Simmer Intensity (3/10):</strong> Small, steady rim bubbles. Rolling boils evaporate juice too fast and turn pectin bitter.'
+    },
+    nappe: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <ellipse cx="38" cy="29" rx="26" ry="15" fill="#8f1d2c"/>
+        <rect x="62" y="26" width="29" height="6" rx="3" fill="#8c918e"/>
+        <path d="M18 29 H58" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" class="anim-sweep"/>
+        <text x="38" y="54" text-anchor="middle" font-size="6.8" font-weight="700" fill="#1a7450">CLEAN LINE HOLDS</text>
+      </svg>`,
+      text: '<strong>Spoon-Coat (Nappe) Test:</strong> Draw a finger across the coated spoon back. If the line holds without flooding back, thickness is ready.'
+    },
+    dice6mm: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <rect x="10" y="10" width="16" height="16" rx="3" fill="#e9a95c" stroke="#a65c00" stroke-width="1.4" class="anim-pop"/>
+        <rect x="30" y="10" width="16" height="16" rx="3" fill="#e9c46a" stroke="#a65c00" stroke-width="1.4" class="anim-pop-d1"/>
+        <rect x="50" y="10" width="16" height="16" rx="3" fill="#e9a95c" stroke="#a65c00" stroke-width="1.4" class="anim-pop"/>
+        <line x1="10" y1="36" x2="26" y2="36" stroke="#1a7450" stroke-width="1.8"/>
+        <line x1="10" y1="32" x2="10" y2="40" stroke="#1a7450" stroke-width="1.8"/>
+        <line x1="26" y1="32" x2="26" y2="40" stroke="#1a7450" stroke-width="1.8"/>
+        <text x="18" y="51" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1a7450">6 mm</text>
+        <text x="65" y="42" text-anchor="middle" font-size="6.8" fill="#575c58">1/4 inch</text>
+      </svg>`,
+      text: '<strong>6 mm Precision Dice:</strong> Uniform 1/4-inch cubes soften at the exact minute the cold-pressed juice glazes.'
+    },
+    panTrail: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <circle cx="49" cy="30" r="24" fill="#c86d1f" opacity="0.88"/>
+        <path d="M29 30 H69" stroke="#f6f5f2" stroke-width="6.5" stroke-linecap="round" class="anim-sweep"/>
+        <text x="49" y="32.5" text-anchor="middle" font-size="6.4" font-weight="700" fill="#575c58">1 SEC TRAIL</text>
+      </svg>`,
+      text: '<strong>Glaze Reduction Cue:</strong> Drag a spatula across the pan bottom—when the path stays clear for ~1 second, stop heat.'
+    },
+    lumps: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <rect x="6" y="11" width="39" height="34" rx="6" fill="#edf7f1" stroke="#1a7450" stroke-width="1.5"/>
+        <circle cx="18" cy="25" r="3" fill="#d9a05b" class="anim-pop"/>
+        <circle cx="33" cy="31" r="2.6" fill="#d9a05b" class="anim-pop-d1"/>
+        <circle cx="24" cy="36" r="2.1" fill="#d9a05b" class="anim-pop"/>
+        <text x="25" y="55" text-anchor="middle" font-size="6.4" font-weight="700" fill="#1a7450">IDEAL LUMPS</text>
+        <rect x="53" y="11" width="39" height="34" rx="6" fill="#fdecec" stroke="#b91c1c"/>
+        <text x="72" y="30" text-anchor="middle" font-size="6.3" fill="#b91c1c">OVERMIXED</text>
+        <text x="72" y="55" text-anchor="middle" font-size="6.4" fill="#b91c1c">TOUGH WAFFLE</text>
+      </svg>`,
+      text: '<strong>Lump Preservation:</strong> Stop folding at 12–15 spatula turns while small pea-sized lumps remain to avoid chewy gluten.'
+    },
+    pour80: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <rect x="14" y="6" width="70" height="48" rx="7" fill="#2c312e"/>
+        <rect x="23" y="13" width="52" height="34" rx="5" fill="#e9c46a" stroke="#a65c00" stroke-width="1.5" stroke-dasharray="3 2" class="anim-pour"/>
+        <text x="49" y="33" text-anchor="middle" font-size="8.8" font-weight="800" fill="#5c3600">80% ZONE</text>
+      </svg>`,
+      text: '<strong>80% Center Pour Zone:</strong> Leave a 20% border around the grid so closing the lid spreads batter without overflow.'
+    },
+    steamCurve: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <rect x="10" y="6" width="54" height="42" fill="rgba(185,28,28,0.08)"/>
+        <path d="M10 47 Q27 10 47 16 T88 45" stroke="#a65c00" stroke-width="2.5" fill="none"/>
+        <circle cx="76" cy="36" r="3.2" fill="#1a7450" class="anim-pulse-dot"/>
+        <line x1="64" y1="6" x2="64" y2="50" stroke="#1a7450" stroke-width="1.5" stroke-dasharray="2 2"/>
+        <text x="36" y="44" text-anchor="middle" font-size="6" font-weight="700" fill="#b91c1c">DO NOT OPEN</text>
+        <text x="79" y="28" text-anchor="middle" font-size="6.2" font-weight="700" fill="#1a7450">CRISP</text>
+      </svg>`,
+      text: '<strong>Steam-Drop Method:</strong> Never lift before 3:00. When side steam drops to a thin wisp around 3:45–4:00, crust is set.'
+    },
+    wireRack: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <rect x="14" y="12" width="70" height="12" rx="3" fill="#d99b26"/>
+        <line x1="10" y1="28" x2="88" y2="28" stroke="#575c58" stroke-width="2.5"/>
+        <path d="M29 33 V44" stroke="#1a7450" stroke-width="2" stroke-linecap="round" class="anim-air"/>
+        <path d="M49 33 V44" stroke="#1a7450" stroke-width="2" stroke-linecap="round" class="anim-air-d1"/>
+        <path d="M69 33 V44" stroke="#1a7450" stroke-width="2" stroke-linecap="round" class="anim-air-d2"/>
+        <text x="49" y="56" text-anchor="middle" font-size="6.4" font-weight="700" fill="#1a7450">STEAM ESCAPES DOWN</text>
+      </svg>`,
+      text: '<strong>Wire Rack Airflow:</strong> Flat plates trap underside steam and soften crusts in 60 s. Cool single-layer on a wire rack.'
+    },
+    sandwich: {
+      svg: `<svg width="98" height="60" viewBox="0 0 98 60" fill="none">
+        <g class="anim-press">
+          <rect x="27" y="4" width="44" height="14" rx="4" fill="#d94862"/>
+          <text x="49" y="13" text-anchor="middle" font-size="6.4" font-weight="700" fill="#fff">FRUIT CHUNK</text>
+        </g>
+        <path d="M29 27 C39 21, 59 21, 69 27 C59 33, 39 33, 29 27Z" fill="#1a7450"/>
+        <rect x="27" y="36" width="44" height="14" rx="4" fill="#d94862"/>
+        <text x="49" y="45" text-anchor="middle" font-size="6.4" font-weight="700" fill="#fff">FRUIT CHUNK</text>
+      </svg>`,
+      text: '<strong>Kuvings Auger Sandwich:</strong> Drop lightweight herb leaves immediately before a firm fruit chunk so the auger presses them.'
+    }
+  };
+
+  // ---------------------------------------------------------
+  // VIEWS, PRESETS, OPTIONS & GANTT LANES
+  // ---------------------------------------------------------
+  const VIEWS = [
+    { id: 'hub', label: 'Master Hub', dot: '#5b4b8a', accent: '#5b4b8a' },
+    { id: 'g1', label: '01 · Cranberry', dot: '#8f1d2c', accent: '#8f1d2c' },
+    { id: 'g2', label: '02 · Apple Sauce', dot: '#b45d18', accent: '#b45d18' },
+    { id: 'g3', label: '03 · Waffles', dot: '#a36810', accent: '#a36810' },
+    { id: 'g4', label: '04 · Cooler', dot: '#1a7450', accent: '#1a7450' },
+    { id: 'ref', label: 'Reference', dot: '#1d4ed8', accent: '#1d4ed8' }
+  ];
+
+  const DEFAULT_SELECTIONS = {
+    g1: { berry: 'fresh', liquid: 'citrus', peel: 'orange_strip', sweetener: 'white', aromatic: 'vanilla' },
+    g2: { fruit: 'apple', liquid: 'apple_juice', fat: 'unsalted_butter', sweetener: 'brown_sugar' },
+    g3: { liquid: 'whole_milk', fat: 'butter', crisp: 'standard', aroma: 'citrus_pulp' },
+    g4: { base: 'watermelon', citrus: 'lime', herb: 'mint', finish: 'black_salt' }
+  };
+
+  const BUILTIN_PRESETS = {
+    g1: [
+      { name: 'Classic Ruby 1×', scale: 1, sel: { berry: 'fresh', liquid: 'citrus', peel: 'orange_strip', sweetener: 'white', aromatic: 'vanilla' } },
+      { name: 'Pantry Dried Spiced', scale: 1, sel: { berry: 'dried', liquid: 'water_lemon', peel: 'none', sweetener: 'brown', aromatic: 'whole_spice' } }
+    ],
+    g2: [
+      { name: 'Kuvings Apple 1×', scale: 1, sel: { fruit: 'apple', liquid: 'apple_juice', fat: 'unsalted_butter', sweetener: 'brown_sugar' } },
+      { name: 'Quick Caramel Banana', scale: 1, sel: { fruit: 'banana', liquid: 'apple_juice', fat: 'salted_butter', sweetener: 'maple_honey' } }
+    ],
+    g3: [
+      { name: 'Sunday Crisp 2×', scale: 2, sel: { liquid: 'buttermilk', fat: 'ghee', crisp: 'cornstarch', aroma: 'citrus_pulp' } },
+      { name: 'Dairy-Free Crisp 1×', scale: 1, sel: { liquid: 'oat_milk', fat: 'oil', crisp: 'cornstarch', aroma: 'vanilla_only' } }
+    ],
+    g4: [
+      { name: 'Classic Cooler 1×', scale: 1, sel: { base: 'watermelon', citrus: 'lime', herb: 'mint', finish: 'black_salt' } },
+      { name: 'Spa Cucumber Ginger', scale: 1, sel: { base: 'wm_cucumber', citrus: 'lemon', herb: 'ginger', finish: 'sea_salt' } }
+    ]
+  };
+
+  const OPTION_GROUPS = {
+    g1: [
+      { key: 'berry', label: 'Cranberry Type', options: [{ value: 'fresh', label: 'Fresh / Frozen' }, { value: 'dried', label: 'Sweetened Dried' }] },
+      { key: 'liquid', label: 'Liquid Base', options: [{ value: 'citrus', label: 'Kuvings Citrus' }, { value: 'water_lemon', label: 'Water + Lemon' }] },
+      { key: 'peel', label: 'Citrus Peel', options: [{ value: 'orange_strip', label: 'Orange Strip' }, { value: 'grated_zest', label: 'Grated Zest' }, { value: 'mosambi_strip', label: 'Mosambi Strip' }, { value: 'none', label: 'Omit' }] },
+      { key: 'sweetener', label: 'Sweetener', options: [{ value: 'white', label: 'White Sugar' }, { value: 'brown', label: 'Brown / Jaggery' }] },
+      { key: 'aromatic', label: 'Aromatic', options: [{ value: 'vanilla', label: 'Vanilla Extract' }, { value: 'whole_spice', label: 'Cinnamon / Cardamom' }] }
+    ],
+    g2: [
+      { key: 'fruit', label: 'Fruit Base', options: [{ value: 'apple', label: 'Crisp Apple' }, { value: 'pear', label: 'Ripe Firm Pear' }, { value: 'banana', label: 'Firm Banana' }] },
+      { key: 'liquid', label: 'Liquid Base', options: [{ value: 'apple_juice', label: 'Kuvings Apple Juice' }, { value: 'water_slurry', label: 'Water + Cornstarch' }] },
+      { key: 'fat', label: 'Fat Base', options: [{ value: 'unsalted_butter', label: 'Unsalted Butter' }, { value: 'salted_butter', label: 'Salted Butter' }, { value: 'coconut_oil', label: 'Coconut Oil' }] },
+      { key: 'sweetener', label: 'Sweetener', options: [{ value: 'brown_sugar', label: 'Brown Sugar' }, { value: 'maple_honey', label: 'Maple / Honey' }] }
+    ],
+    g3: [
+      { key: 'liquid', label: 'Batter Liquid', options: [{ value: 'whole_milk', label: 'Whole Milk' }, { value: 'buttermilk', label: 'Buttermilk' }, { value: 'water', label: 'Plain Water' }, { value: 'oat_milk', label: 'Oat / Almond Milk' }] },
+      { key: 'fat', label: 'Fat Choice', options: [{ value: 'butter', label: 'Melted Butter' }, { value: 'oil', label: 'Neutral Oil' }, { value: 'ghee', label: 'Melted Ghee' }] },
+      { key: 'crisp', label: 'Crispness', options: [{ value: 'standard', label: 'Standard Mix' }, { value: 'cornstarch', label: '+1 tbsp Cornstarch' }] },
+      { key: 'aroma', label: 'Aromatics', options: [{ value: 'citrus_pulp', label: 'Citrus Pulp + Vanilla' }, { value: 'vanilla_only', label: 'Vanilla Only' }] }
+    ],
+    g4: [
+      { key: 'base', label: 'Base Fruit', options: [{ value: 'watermelon', label: '100% Watermelon' }, { value: 'wm_cucumber', label: '50/50 Watermelon-Cucumber' }] },
+      { key: 'citrus', label: 'Citrus', options: [{ value: 'lime', label: 'Fresh Lime' }, { value: 'lemon', label: 'Fresh Lemon' }, { value: 'mosambi', label: 'Mosambi' }] },
+      { key: 'herb', label: 'Herb / Zing', options: [{ value: 'mint', label: 'Fresh Mint' }, { value: 'basil', label: 'Fresh Basil' }, { value: 'ginger', label: 'Fresh Ginger' }] },
+      { key: 'finish', label: 'Glass Finish', options: [{ value: 'black_salt', label: 'Black Salt' }, { value: 'chaat', label: 'Chaat Masala' }, { value: 'sea_salt', label: 'Sea Salt' }, { value: 'none', label: 'Pure (No Salt)' }] }
+    ]
+  };
+
+  // 4-Lane Parallel Gantt Schedule (0 to 25 minutes)
+  const GANTT_LANES = [
+    {
+      name: 'Kuvings Juicer', color: '#1a7450',
+      bars: [
+        { start: 0, end: 4, label: 'Watermelon Cooler + Chill', stepId: 'ht1', view: 'g4' },
+        { start: 4, end: 7, label: 'Citrus + Apple + Flush', stepId: 'ht2', view: 'g4' },
+        { start: 23, end: 25, label: 'Pour Over Ice', stepId: 'ht8', view: 'g4' }
+      ]
+    },
+    {
+      name: 'Burner 1 · Berry', color: '#8f1d2c',
+      bars: [
+        { start: 7, end: 9, label: 'Dissolve Sugar', stepId: 'ht3', view: 'g1' },
+        { start: 9, end: 17, label: 'Simmer Cranberries (3/10)', stepId: 'ht4', view: 'g1' },
+        { start: 17, end: 19, label: 'Mash & Vanilla', stepId: 'ht6', view: 'g1' },
+        { start: 19, end: 25, label: 'Pectin Set in Bowl', stepId: 'ht6', view: 'g1' }
+      ]
+    },
+    {
+      name: 'Burner 2 · Apple', color: '#b45d18',
+      bars: [
+        { start: 14, end: 16, label: 'Bloom Caramel', stepId: 'ht5', view: 'g2' },
+        { start: 16, end: 21, label: 'Simmer & Glaze Apples', stepId: 'ht7', view: 'g2' },
+        { start: 21, end: 25, label: 'Lemon & Hold Warm', stepId: 'ht7', view: 'g2' }
+      ]
+    },
+    {
+      name: 'Waffle Iron', color: '#a36810',
+      bars: [
+        { start: 7, end: 12, label: 'Preheat Iron', stepId: 'ht3', view: 'g3' },
+        { start: 12, end: 17, label: 'Fold & Rest Batter 5m', stepId: 'ht4', view: 'g3' },
+        { start: 17, end: 21, label: 'Bake Crisp (No Peek)', stepId: 'ht6', view: 'g3' },
+        { start: 21, end: 23, label: 'Wire Rack Air', stepId: 'ht7', view: 'g3' },
+        { start: 23, end: 25, label: 'Plate & Serve', stepId: 'ht8', view: 'g3' }
+      ]
+    }
+  ];
+
+  const HUB_TIMELINE = [
+    { id: 'ht1', title: 'Prep Fruit & Cold-Press Watermelon Cooler First', setting: 'Min 0:00 – 4:00', seconds: 240, desc: 'Shave pith-free orange peel strips, core 2 apples (6 mm dice 1), rinse cranberries, cube watermelon, carve pith-free lime, wash mint. Cold-press cooler first and refrigerate.', verify: 'Chilled cooler resting in fridge.' },
+    { id: 'ht2', title: 'Cold-Press Citrus & Apple + Flush Kuvings', setting: 'Min 4:00 – 7:00', seconds: 180, desc: 'Juice oranges/mosambis (save 80 ml juice + 1 tbsp pulp), then juice 1 apple (120 ml). Immediately run 240 ml plain water through Kuvings.', verify: 'All juicing complete; strainer flushed.' },
+    { id: 'ht3', title: 'Start Cranberry Base & Preheat Waffle Iron', setting: 'Min 7:00 – 9:00', seconds: 120, desc: 'Dissolve sugar + salt in 80 ml citrus juice over medium heat (5/10). Plug in Belgian waffle maker on medium-high.', verify: 'Clear simmering syrup; iron preheating.' },
+    { id: 'ht4', title: 'Simmer Cranberries & Fold Waffle Batter', setting: 'Min 9:00 – 14:00', seconds: 300, desc: 'Add cranberries + peel strip, drop heat to 3/10. Whisk milk, lukewarm butter, vanilla, citrus pulp; fold in waffle mix (max 15 folds) and rest 5 min.', verify: 'Gentle simmer; slightly lumpy batter resting.' },
+    { id: 'ht5', title: 'Start Caramelized Apple-Cinnamon Sauce', setting: 'Min 14:00 – 17:00', seconds: 180, desc: 'Stir cranberries. On burner #2 (5/10), bloom butter, brown sugar & cinnamon, then add 6 mm apple cubes + 120 ml apple juice.', verify: 'Apple cubes simmering uncovered.' },
+    { id: 'ht6', title: 'Finish Cranberry Compote & Bake First Waffles', setting: 'Min 17:00 – 20:00', seconds: 180, desc: 'Mash half of popped cranberries, turn off heat, remove peel strip, stir in vanilla, transfer to bowl. Brush hot iron, pour 80% grid, close lid.', verify: 'Compote setting; waffles baking (no peeking).' },
+    { id: 'ht7', title: 'Finish Apple Glaze & Ventilate Waffles on Rack', setting: 'Min 20:00 – 23:00', seconds: 180, desc: 'When spatula leaves 1-second trail, turn off heat, fold in lemon juice, cover. Lift crisp waffles onto wire cooling rack (single layer).', verify: 'Both sauces warm; waffles ventilating crisp.' },
+    { id: 'ht8', title: 'Plate Waffles, Warm Sauces & Chilled Drinks', setting: 'Min 23:00 – 25:00', seconds: 120, desc: 'Stir chilled cooler, pour over ice with seasoning. Plate hot waffles immediately and spoon warm compote + apple glaze over top.', verify: 'All 4 items served at peak temperature.' }
+  ];
+
+  function fmtNum(n) {
+    const r = Math.round(n * 100) / 100;
+    return Math.abs(r - Math.round(r)) < 0.01 ? String(Math.round(r)) : String(r).replace(/(\.\d*?[1-9])0+$/, '$1');
+  }
+
+  function buildRecipe(id, sel, scale) {
+    if (id === 'g1') {
+      const isDried = sel.berry === 'dried', isWater = sel.liquid === 'water_lemon', isBrown = sel.sweetener === 'brown', isSpice = sel.aromatic === 'whole_spice';
+      const sauceCol = isBrown ? '#6a1b29' : '#9e1b32', berryCol = isBrown ? '#801323' : '#c81e3a', peelCol = sel.peel === 'mosambi_strip' ? '#7cb518' : '#e8751a';
+      const peelEl = sel.peel === 'none' ? '' : (sel.peel === 'grated_zest'
+        ? `<circle cx="52" cy="64" r="1.9" fill="#e8751a"/><circle cx="68" cy="62" r="1.9" fill="#e8751a"/><circle cx="76" cy="67" r="1.9" fill="#e8751a"/>`
+        : `<path d="M52 58 C60 48, 74 49, 78 59" stroke="${peelCol}" stroke-width="4" stroke-linecap="round"/>`);
+      const spiceEl = isSpice ? `<rect x="44" y="49" width="32" height="5" rx="2.5" transform="rotate(-12 44 49)" fill="#7f4f24"/>` : '';
+      const heroSvg = `<svg width="136" height="136" viewBox="0 0 136 136" fill="none" class="anim-float">
+        <circle cx="68" cy="68" r="56" stroke="rgba(143,29,44,0.16)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+        <path d="M46 42 Q42 33 47 24" stroke="#8f1d2c" stroke-width="2.2" stroke-linecap="round" class="anim-steam"/>
+        <path d="M65 38 Q70 29 64 20" stroke="#e8751a" stroke-width="2.2" stroke-linecap="round" class="anim-steam-d1"/>
+        <path d="M84 42 Q80 33 85 24" stroke="#8f1d2c" stroke-width="2.2" stroke-linecap="round" class="anim-steam-d2"/>
+        <rect x="24" y="64" width="80" height="38" rx="10" fill="#2c312e"/>
+        <rect x="100" y="71" width="24" height="7" rx="3.5" fill="#575c58"/>
+        <ellipse cx="64" cy="64" rx="37" ry="10" fill="${sauceCol}"/>
+        <circle cx="50" cy="63" r="${isDried ? 5 : 6.5}" fill="${berryCol}" class="anim-pop"/>
+        <circle cx="66" cy="65" r="${isDried ? 5.5 : 7}" fill="${sauceCol}" stroke="${berryCol}" stroke-width="1.5" class="anim-pop-d1"/>
+        <circle cx="80" cy="62" r="${isDried ? 4.8 : 6}" fill="${berryCol}" class="anim-pop"/>
+        ${peelEl}${spiceEl}
+        <circle cx="56" cy="56" r="2.2" fill="#ff758f" class="anim-bubble"/>
+        <circle cx="74" cy="55" r="1.8" fill="#ffccd5" class="anim-bubble-d1"/>
+      </svg>`;
+
+      const impacts = [];
+      if (isDried) impacts.push('Dried cranberries: sugar reduced 75%, liquid +50%, simmer shortened to 6 min.');
+      if (isWater) impacts.push('Water + Lemon base: skips Kuvings juicer; sharper cranberry finish.');
+      if (sel.peel === 'grated_zest') impacts.push('Grated zest stays in sauce (no peel fishing required).');
+      if (sel.peel === 'mosambi_strip') impacts.push('Mosambi peel imparts a milder floral citrus aroma.');
+      if (sel.peel === 'none') impacts.push('Citrus peel omitted; peel-shaving step removed.');
+      if (isBrown) impacts.push('Brown sugar / jaggery adds deep mahogany color and caramel notes.');
+      if (isSpice) impacts.push('Whole spice simmered directly with berries and removed off-heat.');
+
+      const equipment = [];
+      equipment.push(isWater ? { id: 'sq', text: 'Manual lemon squeezer (replaces Kuvings)', adapted: true } : { id: 'kv', text: 'Kuvings cold press slow juicer', adapted: false });
+      equipment.push({ id: 'pan', text: `Heavy-bottom saucepan (${scale >= 2 ? '18–20 cm' : '14–16 cm'})`, adapted: scale >= 2 });
+      if (sel.peel === 'orange_strip' || sel.peel === 'mosambi_strip') equipment.push({ id: 'pl', text: 'Sharp vegetable peeler', adapted: false });
+      if (sel.peel === 'grated_zest') equipment.push({ id: 'gr', text: 'Fine grater / microplane', adapted: true });
+      equipment.push({ id: 'sp', text: 'Wooden spoon or silicone spatula', adapted: false });
+      if (!isDried) equipment.push({ id: 'cl', text: 'Fine-mesh colander', adapted: false });
+      equipment.push({ id: 'bw', text: 'Dry ceramic serving bowl', adapted: false });
+
+      const ingredients = [
+        { id: 'berry', metric: s => `${fmtNum((isDried ? 75 : 100) * s)} g`, us: s => `${fmtNum((isDried ? 0.75 : 1) * s)} cup`, text: isDried ? 'Sweetened dried cranberries' : 'Fresh or frozen cranberries', adapted: isDried },
+        { id: 'liq', metric: s => isWater ? `${fmtNum((isDried ? 120 : 80) * s)} ml + ${fmtNum(15 * s)} ml` : `${fmtNum((isDried ? 120 : 80) * s)} ml`, us: s => isWater ? `${fmtNum((isDried ? 0.5 : 0.33) * s)} cup + ${fmtNum(1 * s)} tbsp` : `${fmtNum((isDried ? 0.5 : 0.33) * s)} cup`, text: isWater ? 'Water + fresh lemon juice' : 'Cold-pressed orange / mosambi juice', adapted: isWater || isDried },
+        { id: 'sug', metric: s => `${fmtNum((isDried ? 20 : 75) * s)} g`, us: s => isDried ? `${fmtNum(1.5 * s)} tbsp` : `${fmtNum(0.38 * s)} cup`, text: isBrown ? 'Brown sugar or jaggery' : 'Granulated white sugar', adapted: isBrown || isDried }
+      ];
+      if (sel.peel === 'orange_strip' || sel.peel === 'mosambi_strip') {
+        ingredients.push({ id: 'pl', fixed: `${Math.max(1, Math.round(scale))}–${Math.max(2, Math.round(2 * scale))} strips`, text: `Fresh ${sel.peel === 'mosambi_strip' ? 'mosambi' : 'orange'} outer peel (no white pith)`, adapted: sel.peel === 'mosambi_strip' });
+      } else if (sel.peel === 'grated_zest') {
+        ingredients.push({ id: 'pl', metric: s => `${fmtNum(2.5 * s)} ml`, us: s => `${fmtNum(0.5 * s)} tsp`, text: 'Finely grated citrus zest', adapted: true });
+      }
+      ingredients.push({ id: 'aro', metric: isSpice ? null : s => `${fmtNum(2.5 * s)} ml`, us: isSpice ? null : s => `${fmtNum(0.5 * s)} tsp`, fixed: isSpice ? `${Math.max(1, Math.round(scale))} stick / ${Math.max(2, Math.round(2 * scale))} pods` : null, text: isSpice ? 'Whole cinnamon stick or crushed cardamom' : 'Pure vanilla extract (off heat)', adapted: isSpice });
+      ingredients.push({ id: 'slt', fixed: `${Math.max(1, Math.round(scale))} pinch`, text: 'Fine salt', adapted: false });
+
+      const prepSteps = [];
+      prepSteps.push(isDried
+        ? { id: 'p1', deps: ['berry'], title: 'Measure & Separate Dried Cranberries', setting: 'Countertop', seconds: 30, adapted: true, desc: 'Weigh dried cranberries and break apart any clumped berries with fingers.', checks: ['Exact weight measured', 'Clumps separated'], verify: 'Berries are loose and ready to hydrate.' }
+        : { id: 'p1', deps: ['berry'], title: 'Wash, Sort & Drain Cranberries', setting: 'Cold Water', seconds: 60, adapted: false, desc: 'Rinse in colander 20 s; inspect and discard any shriveled or mushy berries.', checks: ['Rinsed & shaken dry', 'Zero soft berries remaining'], verify: 'Every berry is firm and clean (do not thaw frozen berries).' });
+      if (sel.peel !== 'none') {
+        prepSteps.push({ id: 'p2', deps: ['peel'], title: sel.peel === 'grated_zest' ? 'Grate Pith-Free Citrus Zest' : 'Shave Pith-Free Citrus Peel Strip', setting: sel.peel === 'grated_zest' ? 'Fine Grater' : 'Vegetable Peeler', seconds: sel.peel === 'grated_zest' ? 45 : 60, adapted: sel.peel !== 'orange_strip', desc: 'Wash and towel-dry citrus BEFORE juicing. Remove only the thin colored outer layer.', aid: AIDS.pith, checks: ['Inspected underside of peel', 'Zero thick white pith included'], verify: 'Bright, oil-rich outer skin with zero bitterness.' });
+      }
+      prepSteps.push(isWater
+        ? { id: 'p3', deps: ['liquid', 'berry'], title: 'Measure Water & Squeeze Fresh Lemon', setting: 'Manual Squeezer', seconds: 45, adapted: true, desc: 'Measure water and squeeze fresh lemon juice into it, straining out all seeds.', checks: ['Exact volume measured', 'Zero seeds'], verify: 'Clear, tart base ready.' }
+        : { id: 'p3', deps: ['liquid', 'berry'], title: 'Cold-Press Citrus in Kuvings Juicer', setting: 'Kuvings · Cap Closed', seconds: 120, adapted: isDried, desc: 'Peel oranges/mosambis cleanly and cold-press. Measure exact juice volume and reserve 1 tbsp clean pulp for waffle batter.', checks: ['Exact juice measured', '1 tbsp clean citrus pulp reserved'], verify: 'Smooth, bright, seed-free citrus juice.' });
+
+      const cookSteps = [
+        { id: 'c1', deps: ['liquid', 'sweetener', 'berry'], title: 'Dissolve Sweetener in Liquid Base', setting: 'Medium Heat 5/10', seconds: 120, adapted: isWater || isBrown || isDried, desc: 'Combine liquid, sweetener, and salt. Stir steadily until every crystal dissolves and edge bubbles form.', checks: ['Zero grit on pan bottom', 'Gentle edge simmer'], verify: 'Clear, syrupy base without violent boiling.' },
+        { id: 'c2', deps: ['berry', 'aromatic', 'peel'], title: isDried ? 'Plump Dried Cranberries Gently' : 'Simmer Cranberries Until Popped', setting: 'Med-Low 3/10', seconds: isDried ? 360 : 540, adapted: isDried || isSpice, desc: isDried ? 'Add dried cranberries, peel/zest, and whole spice if using. Simmer gently 6 min until swollen and glossy.' : 'Add cranberries, peel/zest, and whole spice if using. Simmer gently 9 min, stirring every 90 s as berries audibly pop.', aid: AIDS.simmer, checks: ['Gentle 3/10 simmer maintained', isDried ? 'Berries swollen & glossy' : '70–80% of berries popped'], verify: `Deep ${isBrown ? 'mahogany' : 'ruby-red'} glaze.` },
+        { id: 'c3', deps: ['aromatic', 'peel'], title: 'Mash Half & Finish Off-Heat', setting: 'Heat OFF', seconds: 90, adapted: isSpice || sel.peel !== 'orange_strip', desc: `Press half the berries against the pan wall. Turn burner OFF, remove any whole peel strips or spices, and ${isSpice ? 'taste-test balance.' : 'stir in vanilla extract.'}`, aid: AIDS.nappe, checks: ['Burner switched OFF', 'Peel strips / whole spices removed'], verify: 'Coats spoon back cleanly with intact berry bursts.' },
+        { id: 'c4', deps: ['berry'], title: 'Rest & Pectin-Set in Ceramic Bowl', setting: 'Room Temp', seconds: isDried ? 300 : 600, adapted: isDried, desc: 'Transfer to dry ceramic bowl and let rest undisturbed so pectin thickens before topping crisp waffles.', checks: ['Transferred out of hot pan', 'Rested until glossy'], verify: 'Holds a gentle mound on a spoon.' }
+      ];
+
+      const cleanup = [
+        { id: 'cl1', text: 'Soak saucepan in warm soapy water for 2 min immediately.' },
+        { id: 'cl2', text: 'Wipe stovetop splashes before fruit sugars harden.' },
+        { id: 'cl3', text: 'Store cooled leftovers in an airtight glass jar (7–10 days refrigerated).' }
+      ];
+      if (!isWater) cleanup.unshift({ id: 'cl0', text: 'Flush Kuvings juicer with 1 cup plain water immediately.' });
+
+      return {
+        kicker: 'Guide 01 · Fruit Compote', title: 'Spiced Citrus-Cranberry Compote',
+        subtitle: 'Tart, glossy berry compote balanced with cold-pressed citrus and controlled pectin set.',
+        yieldText: `${Math.round(180 * scale)} ml`, heroSvg, impacts, equipment, ingredients, prepSteps, cookSteps, cleanup,
+        tip: isDried ? 'Dried cranberries will not pop—stop simmering at 6 min once plumped so the syrup stays pourable.' : 'Keep simmer gentle (3/10) and keep all white pith out of the pan to prevent bitterness.',
+        disabledGroups: []
+      };
+    }
+
+    if (id === 'g2') {
+      const isPear = sel.fruit === 'pear', isBanana = sel.fruit === 'banana', isSlurry = !isBanana && sel.liquid === 'water_slurry', isSalted = sel.fat === 'salted_butter', isCoconut = sel.fat === 'coconut_oil', isLiquidSweet = sel.sweetener === 'maple_honey';
+      const pieces = isBanana
+        ? `<ellipse cx="46" cy="68" rx="9" ry="5.5" fill="#ffd43b" stroke="#a65c00" stroke-width="1.5" class="anim-pop"/><ellipse cx="66" cy="66" rx="9.5" ry="6" fill="#ffe066" stroke="#a65c00" stroke-width="1.5" class="anim-pop-d1"/><ellipse cx="85" cy="69" rx="8.5" ry="5" fill="#ffd43b" stroke="#a65c00" stroke-width="1.5" class="anim-pop"/>`
+        : `<rect x="40" y="60" width="14" height="13" rx="3" fill="${isPear ? '#c9e47c' : '#e9a95c'}" stroke="#a65c00" stroke-width="1.4" class="anim-pop"/><rect x="59" y="58" width="15" height="14" rx="3" fill="${isPear ? '#b5d96a' : '#e9c46a'}" stroke="#a65c00" stroke-width="1.4" class="anim-pop-d1"/><rect x="78" y="61" width="13" height="12" rx="3" fill="${isPear ? '#c9e47c' : '#e9a95c'}" stroke="#a65c00" stroke-width="1.4" class="anim-pop"/>`;
+      const heroSvg = `<svg width="136" height="136" viewBox="0 0 136 136" fill="none" class="anim-float">
+        <circle cx="68" cy="68" r="56" stroke="rgba(180,93,24,0.18)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+        <path d="M52 40 Q48 31 53 22" stroke="#b45d18" stroke-width="2.2" stroke-linecap="round" class="anim-steam"/>
+        <path d="M78 38 Q83 29 77 20" stroke="#d99b26" stroke-width="2.2" stroke-linecap="round" class="anim-steam-d1"/>
+        <path d="M24 72 H104 L97 96 C96 100 92 102 88 102 H40 C36 102 32 100 31 96 L24 72Z" fill="#36394c"/>
+        <rect x="102" y="75" width="22" height="6" rx="3" fill="#575c58"/>
+        <path d="M28 72 Q47 67 64 72 T100 72" stroke="#d99b26" stroke-width="4" stroke-linecap="round"/>
+        ${pieces}
+        <circle cx="54" cy="54" r="2" fill="#e9c46a" class="anim-bubble"/>
+        <circle cx="76" cy="55" r="1.8" fill="#f4a261" class="anim-bubble-d1"/>
+        <rect x="48" y="46" width="34" height="5" rx="2.5" transform="rotate(-11 48 46)" fill="#7f4f24"/>
+      </svg>`;
+
+      const impacts = [];
+      if (isPear) impacts.push('Ripe pear: simmer shortened to 4 min for a soft, jammy texture.');
+      if (isBanana) impacts.push('Firm banana: skips liquid simmering; single-layer caramel pan-sear (2.5 min).');
+      if (isSlurry) impacts.push('Water + Cornstarch slurry replaces Kuvings apple juice; whisk in during final 60 s.');
+      if (isSalted) impacts.push('Salted butter adds a salted-caramel edge (skip extra salt).');
+      if (isCoconut) impacts.push('Coconut oil makes the glaze dairy-free with subtle tropical aroma.');
+      if (isLiquidSweet) impacts.push('Maple / honey dissolves immediately (caramel base step halved to 1 min).');
+
+      const equipment = [];
+      if (!isBanana && !isSlurry) equipment.push({ id: 'kv', text: 'Kuvings cold press slow juicer', adapted: false });
+      if (isSlurry) equipment.push({ id: 'sc', text: 'Small cup + fork (for cornstarch slurry)', adapted: true });
+      equipment.push({ id: 'kn', text: 'Sharp chef\'s knife + cutting board', adapted: false });
+      if (!isBanana) equipment.push({ id: 'pl', text: 'Vegetable peeler', adapted: false });
+      equipment.push({ id: 'pan', text: `Saucepan / sauté pan (${scale >= 2 ? '20–22 cm' : '16–18 cm'}) with lid`, adapted: scale >= 2 });
+      equipment.push({ id: 'sp', text: 'Silicone spatula', adapted: false });
+
+      const ingredients = [];
+      if (!isBanana && !isSlurry) ingredients.push({ id: 'ja', metric: s => `${fmtNum(150 * s)} g`, us: s => `${fmtNum(1 * s)} med`, text: 'Crisp apple (for Kuvings juice)', adapted: false });
+      ingredients.push({ id: 'fr', metric: s => `${fmtNum(150 * s)} g`, us: s => `${fmtNum(1 * s)} med`, text: isBanana ? 'Firm banana (sliced into 8 mm coins)' : (isPear ? 'Ripe firm pear (6 mm dice)' : 'Crisp apple (6 mm dice)'), adapted: isBanana || isPear });
+      if (!isBanana) {
+        ingredients.push(isSlurry
+          ? { id: 'lq', metric: s => `${fmtNum(120 * s)} ml + ${fmtNum(3 * s)} g`, us: s => `${fmtNum(0.5 * s)} cup + ${fmtNum(1 * s)} tsp`, text: 'Water + cornstarch (in cold water)', adapted: true }
+          : { id: 'lq', metric: s => `${fmtNum(120 * s)} ml`, us: s => `${fmtNum(0.5 * s)} cup`, text: 'Fresh cold-pressed apple juice', adapted: false });
+      }
+      ingredients.push({ id: 'ft', metric: s => `${fmtNum(14 * s)} g`, us: s => `${fmtNum(1 * s)} tbsp`, text: isCoconut ? 'Virgin coconut oil' : (isSalted ? 'Salted butter' : 'Unsalted butter'), adapted: isCoconut || isSalted });
+      ingredients.push({ id: 'sw', metric: s => isLiquidSweet ? `${fmtNum(30 * s)} ml` : `${fmtNum(25 * s)} g`, us: s => `${fmtNum(2 * s)} tbsp`, text: isLiquidSweet ? 'Maple syrup or honey' : 'Packed brown sugar', adapted: isLiquidSweet });
+      ingredients.push({ id: 'cn', metric: s => `${fmtNum(1.25 * s)} ml`, us: s => `${fmtNum(0.25 * s)} tsp`, text: 'Ground cinnamon', adapted: false });
+      ingredients.push({ id: 'lm', metric: s => `${fmtNum(2.5 * s)} ml`, us: s => `${fmtNum(0.5 * s)} tsp`, text: 'Fresh lemon juice (off heat)', adapted: false });
+
+      const prepSteps = [];
+      if (!isBanana && !isSlurry) {
+        prepSteps.push({ id: 'p1', deps: ['fruit', 'liquid'], title: 'Core & Cold-Press Apple in Kuvings', setting: 'Kuvings · Cap Closed', seconds: 90, adapted: false, desc: 'Quarter juicing apple, remove seeds, cold-press, and measure exact juice.', checks: ['Seeds removed', 'Exact juice volume measured'], verify: 'Fresh golden juice ready before browning.' });
+      } else if (isSlurry) {
+        prepSteps.push({ id: 'p1', deps: ['fruit', 'liquid'], title: 'Whisk Lump-Free Cornstarch Slurry', setting: 'Cold Water Only', seconds: 45, adapted: true, desc: 'Whisk cornstarch into 1 tbsp COLD water per 1× batch until milky-smooth.', checks: ['Simmering water measured', 'Slurry completely smooth'], verify: 'Zero settled powder or lumps.' });
+      }
+      prepSteps.push(isBanana
+        ? { id: 'p2', deps: ['fruit'], title: 'Slice Firm Banana into 8 mm Coins', setting: '8 mm Thickness', seconds: 60, adapted: true, desc: 'Peel and cut uniform 8 mm coins so pieces hold their shape during searing.', checks: ['Strings removed', 'Uniform 8 mm coins'], verify: 'Intact firm coins ready.' }
+        : { id: 'p2', deps: ['fruit'], title: `Peel, Core & 6 mm Dice ${isPear ? 'Pear' : 'Apple'}`, setting: '6 mm Cubes', seconds: 150, adapted: isPear, desc: 'Peel cleanly, slice 4 cheeks off core, cut 6 mm strips, then cross-cut into 6 mm cubes.', aid: AIDS.dice6mm, checks: ['Peel & core removed', 'Uniform 6 mm dice'], verify: 'Zero oversized chunks remaining.' });
+
+      const cookSteps = [
+        { id: 'c1', deps: ['fat', 'sweetener'], title: isLiquidSweet ? 'Warm Fat, Cinnamon & Syrup' : 'Melt Fat & Bloom Cinnamon-Caramel', setting: 'Medium Heat 5/10', seconds: isLiquidSweet ? 60 : 120, adapted: isCoconut || isLiquidSweet || isSalted, desc: 'Warm fat, then stir in sweetener and cinnamon until fragrant and bubbling evenly.', checks: ['Fat melted without scorching', 'Even bubbling'], verify: 'Warm cinnamon aroma rises.' },
+        isBanana
+          ? { id: 'c2', deps: ['fruit'], title: 'Single-Layer Caramel Pan-Sear', setting: 'Med-Low 4/10', seconds: 150, adapted: true, desc: 'Lay banana coins in a single layer. Sear 75 s undisturbed until golden, flip gently once, sear 75 s more.', checks: ['Single layer without crowding', 'Flipped once gently'], verify: 'Golden caramelized edges, creamy center.' }
+          : { id: 'c2', deps: ['fruit', 'liquid'], title: `Simmer ${isPear ? 'Pear' : 'Apple'} Cubes Until Glazed`, setting: 'Medium 5/10 · Uncovered', seconds: isPear ? 240 : 360, adapted: isPear || isSlurry, desc: `Add fruit and liquid. Simmer uncovered, stirring every 60 s.${isSlurry ? ' Re-stir slurry and whisk in during final 60 s until glossy.' : ' Reduce juice by ~60% into syrup.'}`, aid: AIDS.panTrail, checks: ['Stirred every 60 s', 'Fork-tender with gentle resistance'], verify: 'Spatula leaves a 1-second clear trail on pan bottom.' },
+        { id: 'c3', deps: [], title: 'Brighten with Lemon & Hold Warm', setting: 'Heat OFF · Lid ON', seconds: 30, adapted: false, desc: 'Turn burner OFF, fold in fresh lemon juice, and cover with lid until plating.', checks: ['Burner OFF', 'Lemon folded in', 'Lid on'], verify: 'Balanced sweet-tart warm fruit glaze.' }
+      ];
+
+      const cleanup = [
+        { id: 'cl1', text: 'Rinse saucepan with hot water immediately before caramel hardens.' },
+        { id: 'cl2', text: 'Wash and dry knife and cutting board.' },
+        { id: 'cl3', text: 'Refrigerate cooled leftovers in glass jar (4–5 days for apple/pear).' }
+      ];
+      if (!isBanana && !isSlurry) cleanup.unshift({ id: 'cl0', text: 'Flush Kuvings juicer with 1 cup plain water immediately.' });
+
+      return {
+        kicker: 'Guide 02 · Warm Fruit Glaze', title: 'Warm Caramelized Apple-Cinnamon Sauce',
+        subtitle: 'Precision-diced fruit reduced in cold-pressed juice, brown butter, and cinnamon.',
+        yieldText: `${Math.round(180 * scale)} ml`, heroSvg, impacts, equipment, ingredients, prepSteps, cookSteps, cleanup,
+        tip: isBanana ? 'Never simmer bananas in liquid—single-layer caramel searing preserves shape and color.' : 'Keep every cube at 6 mm so fruit softens at the exact minute the liquid glazes.',
+        disabledGroups: isBanana ? ['liquid'] : []
+      };
+    }
+
+    if (id === 'g3') {
+      const isBm = sel.liquid === 'buttermilk', isWater = sel.liquid === 'water', isOat = sel.liquid === 'oat_milk', isOil = sel.fat === 'oil', isGhee = sel.fat === 'ghee', isCs = sel.crisp === 'cornstarch', hasPulp = sel.aroma === 'citrus_pulp';
+      const crust = isWater ? '#e6bf72' : (isCs ? '#cc7c16' : '#d9932c');
+      const heroSvg = `<svg width="136" height="136" viewBox="0 0 136 136" fill="none" class="anim-float">
+        <circle cx="68" cy="68" r="56" stroke="rgba(163,104,16,0.20)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+        <path d="M48 34 Q44 25 49 16" stroke="#a36810" stroke-width="2.2" stroke-linecap="round" class="anim-steam"/>
+        <path d="M68 30 Q73 21 67 12" stroke="#d99b26" stroke-width="2.2" stroke-linecap="round" class="anim-steam-d1"/>
+        <path d="M88 34 Q84 25 89 16" stroke="#a36810" stroke-width="2.2" stroke-linecap="round" class="anim-steam-d2"/>
+        <rect x="28" y="38" width="80" height="72" rx="12" fill="${crust}" stroke="#8a520a" stroke-width="2.4"/>
+        <g fill="#9e620b">
+          <rect x="37" y="46" width="16" height="14" rx="3"/><rect x="60" y="46" width="16" height="14" rx="3"/><rect x="83" y="46" width="16" height="14" rx="3"/>
+          <rect x="37" y="67" width="16" height="14" rx="3"/><rect x="60" y="67" width="16" height="14" rx="3"/><rect x="83" y="67" width="16" height="14" rx="3"/>
+          <rect x="37" y="88" width="16" height="14" rx="3"/><rect x="60" y="88" width="16" height="14" rx="3"/><rect x="83" y="88" width="16" height="14" rx="3"/>
+        </g>
+        <rect x="56" y="62" width="24" height="17" rx="4" fill="#fff2b2" stroke="#d99b26" stroke-width="1.5" class="anim-melt"/>
+      </svg>`;
+
+      const impacts = [];
+      if (isBm) impacts.push('Buttermilk reacts with leaveners for a noticeably airier, fluffier interior.');
+      if (isWater) impacts.push('Plain water gives a lighter crust with paler browning (+30 s bake time).');
+      if (isOat) impacts.push('Oat / almond milk keeps batter dairy-free with close dairy browning.');
+      if (isOil) impacts.push('Neutral oil has zero water content, keeping crusts crisp longer (skips fat melting).');
+      if (isGhee) impacts.push('Melted ghee delivers maximum crunch with a toasted nutty aroma.');
+      if (isCs) impacts.push('+1 tbsp cornstarch replaces 8 g mix per 1× batch for extra-shattery crunch.');
+      if (!hasPulp) impacts.push('Vanilla only: classic profile without citrus pulp.');
+
+      const equipment = [
+        { id: 'ir', text: 'Belgian waffle maker (clean non-stick plates)', adapted: false },
+        { id: 'bw', text: `Dry mixing bowl (${scale >= 2 ? 'large' : 'medium'})`, adapted: scale >= 2 },
+        { id: 'ws', text: 'Wire whisk + silicone spatula', adapted: false },
+        { id: 'br', text: 'Silicone pastry brush + 1/3-cup scoop', adapted: false },
+        { id: 'rk', text: 'Wire cooling rack (MANDATORY)', adapted: false },
+        { id: 'tg', text: 'Silicone tongs (scratch-free lifting)', adapted: false }
+      ];
+
+      const ingredients = [
+        { id: 'mx', metric: s => `${fmtNum((isCs ? 117 : 125) * s)} g`, us: s => isCs ? `${fmtNum(15 * s)} tbsp` : `${fmtNum(1 * s)} cup`, text: 'Belgian Waffle Co. mix (leveled)', adapted: isCs }
+      ];
+      if (isCs) ingredients.push({ id: 'cs', metric: s => `${fmtNum(8 * s)} g`, us: s => `${fmtNum(1 * s)} tbsp`, text: 'Cornstarch (whisked into dry mix)', adapted: true });
+      ingredients.push({ id: 'lq', metric: s => `${fmtNum(180 * s)} ml`, us: s => `${fmtNum(0.75 * s)} cup`, text: isBm ? 'Room-temp buttermilk (or milk + 1 tsp vinegar)' : (isWater ? 'Room-temp water' : (isOat ? 'Room-temp oat/almond milk' : 'Room-temp whole milk')), adapted: sel.liquid !== 'whole_milk' });
+      ingredients.push({ id: 'ft', metric: s => `${fmtNum(28 * s)} g`, us: s => `${fmtNum(2 * s)} tbsp`, text: isOil ? 'Neutral oil (+ extra for iron)' : (isGhee ? 'Melted warm ghee (+ extra for iron)' : 'Melted unsalted butter, lukewarm (+ extra for iron)'), adapted: sel.fat !== 'butter' });
+      if (hasPulp) ingredients.push({ id: 'pp', metric: s => `${fmtNum(12 * s)} g`, us: s => `${fmtNum(1 * s)} tbsp`, text: 'Reserved fresh citrus pulp from Kuvings', adapted: false });
+      ingredients.push({ id: 'vn', metric: s => `${fmtNum(1.25 * s)} ml`, us: s => `${fmtNum(0.25 * s)} tsp`, text: 'Pure vanilla extract', adapted: false });
+
+      const prepSteps = [
+        isOil
+          ? { id: 'p1', deps: ['fat', 'liquid'], title: isBm ? 'Measure Oil & Acidify Milk' : 'Measure Oil & Room-Temp Liquid', setting: 'No Melting', seconds: isBm ? 90 : 45, adapted: true, desc: isBm ? 'Measure oil. Stir vinegar into room-temp milk and wait 60 s.' : 'Measure neutral oil and room-temp liquid.', checks: ['Oil measured', 'Liquid at room temp'], verify: 'Wet base ready.' }
+          : { id: 'p1', deps: ['fat', 'liquid'], title: `Melt ${isGhee ? 'Ghee' : 'Butter'} & Temper Liquid`, setting: 'Lukewarm ~24°C', seconds: 90, adapted: isGhee || isBm, desc: `Melt ${isGhee ? 'ghee' : 'butter'} and cool 60 s to lukewarm. Confirm liquid is room temp so fat blends smoothly.`, checks: ['Fat lukewarm', 'Liquid room temp'], verify: 'No fat clumping when whisked.' },
+        { id: 'p2', deps: ['crisp', 'aroma'], title: 'Whisk Wet Base & Gently Fold Dry Mix', setting: 'Max 12–15 Folds', seconds: 90, adapted: isCs || !hasPulp, desc: `${isCs ? 'Whisk cornstarch through dry mix first. ' : ''}Whisk wet ingredients, switch to silicone spatula, and fold dry mix ONLY 12–15 times.`, aid: AIDS.lumps, checks: ['Switched to spatula', 'Small pea-sized lumps preserved'], verify: 'Thick, pourable, slightly lumpy batter.' },
+        { id: 'p3', deps: [], title: 'Rest Batter & Preheat Waffle Iron', setting: 'Medium-High', seconds: 300, adapted: false, desc: 'Let batter rest untouched 5 min while the Belgian waffle maker reaches its ready light.', checks: ['Batter rested 5 min', 'Ready light ON', 'Wire rack beside iron'], verify: 'Tiny bubbles visible on batter surface.' }
+      ];
+
+      const cookSteps = [
+        { id: 'c1', deps: [], title: 'Brush Hot Plates & Pour 80% Grid', setting: 'Hot Iron', seconds: 30, adapted: false, desc: 'Brush both plates lightly. Pour batter into the center covering ~80% of the grid.', aid: AIDS.pour80, checks: ['Both plates brushed', '20% border clear'], verify: 'Immediate gentle sizzle on contact.' },
+        { id: 'c2', deps: ['liquid', 'crisp'], title: 'No-Peek Crisp Bake (Steam-Drop)', setting: 'Lid CLOSED', seconds: isWater ? 270 : 240, adapted: isWater || isCs, desc: `Close lid firmly and do NOT open for at least 3 minutes. Bake ${isWater ? '4.5 min' : '4 min'} until side steam drops to a thin wisp.`, aid: AIDS.steamCurve, checks: ['Lid closed first 3 min', 'Side steam dropped ~80%'], verify: 'Deep golden-brown crust releasing cleanly.' },
+        { id: 'c3', deps: [], title: 'Ventilate Single-Layer on Wire Rack', setting: 'Wire Rack', seconds: 60, adapted: false, desc: 'Lift onto wire cooling rack for 60 s so bottom steam escapes instead of softening the crust.', aid: AIDS.wireRack, checks: ['Single layer on wire rack', 'Never stacked on flat plate'], verify: 'Crisp, hollow sound when tapped with a fork.' }
+      ];
+
+      const cleanup = [
+        { id: 'cl1', text: 'Unplug waffle maker immediately and leave lid open 10 min to cool.' },
+        { id: 'cl2', text: 'Wipe warm plates with damp paper towel (zero metal scrubbers).' },
+        { id: 'cl3', text: 'Rinse batter bowl with COLD water first, then wash with warm soapy water.' }
+      ];
+
+      return {
+        kicker: 'Guide 03 · Main Base', title: 'Crisp Belgian Waffles',
+        subtitle: 'Belgian Waffle Co. mix engineered for light interiors and shattery, deep-pocket crusts.',
+        yieldText: `${Math.max(1, Math.round(3 * scale))}–${Math.max(2, Math.round(4 * scale))} waffles`, heroSvg, impacts, equipment, ingredients, prepSteps, cookSteps, cleanup,
+        tip: 'Two rules guarantee crispness: stop folding while small lumps remain, and always ventilate hot waffles on a wire rack.',
+        disabledGroups: []
+      };
+    }
+
+    // g4
+    const isCuke = sel.base === 'wm_cucumber', isLemon = sel.citrus === 'lemon', isMosambi = sel.citrus === 'mosambi', isBasil = sel.herb === 'basil', isGinger = sel.herb === 'ginger';
+    const jFill = isCuke ? '#e86f82' : '#d94862', cRim = isLemon ? '#f2c14e' : (isMosambi ? '#8fb339' : '#40916c'), cIn = isLemon ? '#fff3b0' : (isMosambi ? '#e9f5db' : '#b7e4c7');
+    const heroSvg = `<svg width="136" height="136" viewBox="0 0 136 136" fill="none" class="anim-float">
+      <circle cx="68" cy="68" r="56" stroke="rgba(26,116,80,0.20)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+      <path d="M81 18 L73 60" stroke="#2a9d8f" stroke-width="4" stroke-linecap="round"/>
+      ${isCuke ? '<circle cx="89" cy="46" r="10" fill="#74c69d" stroke="#1a7450" stroke-width="1.5"/>' : ''}
+      <path d="M47 41 H89 L84 109 C83 112 81 114 78 114 H58 C55 114 53 112 52 109 L47 41Z" fill="rgba(255,255,255,0.82)" stroke="#1a7450" stroke-width="2.2"/>
+      <path d="M49 57 H87 L82 108 C82 110 80 112 77 112 H59 C56 112 54 110 54 108 L49 57Z" fill="${jFill}"/>
+      <rect x="55" y="63" width="11" height="11" rx="2.5" transform="rotate(-10 55 63)" fill="rgba(255,255,255,0.65)" class="anim-glint"/>
+      <rect x="70" y="68" width="10" height="10" rx="2.5" transform="rotate(14 70 68)" fill="rgba(255,255,255,0.65)" class="anim-glint"/>
+      <circle cx="63" cy="100" r="2" fill="#ffd6e0" class="anim-bubble"/>
+      <circle cx="74" cy="96" r="1.7" fill="#ffffff" class="anim-bubble-d1"/>
+      <circle cx="47" cy="43" r="11" fill="${cRim}" stroke="#1a7450" stroke-width="1.8"/><circle cx="47" cy="43" r="7.5" fill="${cIn}"/>
+      ${isGinger ? '<ellipse cx="73" cy="37" rx="7" ry="4.5" fill="#d4a373" stroke="#9c6644" stroke-width="1.4"/>' : '<path d="M67 41 C67 30, 81 29, 82 38 C76 42, 71 42, 67 41Z" fill="#1a7450" class="anim-sway"/>'}
+    </svg>`;
+
+    const impacts = [];
+    if (isCuke) impacts.push('50/50 Watermelon-Cucumber lowers sugar for a crisp spa-style refresher.');
+    if (isLemon) impacts.push('Fresh lemon delivers a sharper citrus bite.');
+    if (isMosambi) impacts.push('Mosambi makes the drink noticeably sweeter and milder.');
+    if (isBasil) impacts.push('Fresh basil shifts the aroma into an herbaceous mocktail.');
+    if (isGinger) impacts.push('Fresh ginger adds a warm throat zing; fed early so watery chunks flush it through.');
+    if (sel.finish !== 'black_salt') impacts.push(`Glass finish adapted to: ${sel.finish.replace('_', ' ')}.`);
+
+    const equipment = [
+      { id: 'kv', text: 'Kuvings cold press slow juicer (fine strainer + pitcher)', adapted: false },
+      { id: 'kn', text: 'Chef\'s knife + cutting board', adapted: false },
+      isCuke ? { id: 'pl', text: 'Vegetable peeler (for cucumber)', adapted: true } : null,
+      isGinger ? { id: 'sp', text: 'Metal teaspoon (for scraping ginger)', adapted: true } : { id: 'bw', text: 'Small bowl of cold water (washing leaves)', adapted: false },
+      { id: 'gl', text: `${Math.max(1, Math.round(2 * scale))} chilled tall glasses`, adapted: scale !== 1 },
+      { id: 'fl', text: '240 ml plain water (ready for immediate flush)', adapted: false }
+    ].filter(Boolean);
+
+    const ingredients = [];
+    if (isCuke) {
+      ingredients.push({ id: 'wm', metric: s => `${fmtNum(225 * s)} g`, us: s => `${fmtNum(1.5 * s)} cups`, text: 'Chilled watermelon chunks (4–5 cm)', adapted: true });
+      ingredients.push({ id: 'ck', metric: s => `${fmtNum(225 * s)} g`, us: s => `${fmtNum(1.5 * s)} cups`, text: 'Peeled cucumber sticks (5 cm)', adapted: true });
+    } else {
+      ingredients.push({ id: 'wm', metric: s => `${fmtNum(450 * s)} g`, us: s => `${fmtNum(3 * s)} cups`, text: 'Chilled seedless watermelon chunks (4–5 cm)', adapted: false });
+    }
+    ingredients.push({ id: 'ct', fixed: isMosambi ? `${Math.max(0.5, scale)} whole` : `${fmtNum(0.75 * scale)} whole`, text: `${isMosambi ? 'Mosambi' : (isLemon ? 'Lemon' : 'Lime')} (all peel & white pith removed)`, adapted: sel.citrus !== 'lime' });
+    ingredients.push({ id: 'hb', metric: isGinger ? s => `${fmtNum(5 * s)} g` : null, us: isGinger ? s => `${fmtNum(1 * s)} cm` : null, fixed: isGinger ? null : `${Math.max(4, Math.round((isBasil ? 8 : 10) * scale))} leaves`, text: isGinger ? 'Fresh ginger (scraped)' : `Fresh ${isBasil ? 'basil' : 'mint'} leaves (stemmed)`, adapted: sel.herb !== 'mint' });
+    if (sel.finish !== 'none') ingredients.push({ id: 'sl', fixed: `${Math.max(1, Math.round(scale))} pinch`, text: sel.finish === 'chaat' ? 'Chaat masala' : (sel.finish === 'sea_salt' ? 'Fine sea salt' : 'Black salt (kala namak)'), adapted: sel.finish !== 'black_salt' });
+    ingredients.push({ id: 'ic', fixed: `${Math.max(2, Math.round(5 * scale))} cubes`, text: 'Clear ice cubes', adapted: false });
+
+    const prepSteps = [
+      { id: 'p1', deps: ['base'], title: isCuke ? 'Cube Watermelon & Peel Cucumber' : 'Cube Chilled Watermelon', setting: '4–5 cm Pieces', seconds: isCuke ? 120 : 90, adapted: isCuke, desc: isCuke ? 'Trim rind and cube watermelon; peel cucumber and cut into 5 cm sticks.' : 'Trim all green/white rind and cut red flesh into uniform 4–5 cm chunks.', checks: ['Rind & black seeds removed', 'Sized cleanly for feed chute'], verify: 'Drops smoothly into chute without forcing.' },
+      { id: 'p2', deps: ['citrus'], title: `Carve Pith-Free ${isMosambi ? 'Mosambi' : (isLemon ? 'Lemon' : 'Lime')}`, setting: 'Zero White Pith', seconds: 60, adapted: sel.citrus !== 'lime', desc: 'Slice off top & bottom, stand upright, and trim downward along curve removing both outer peel and white pith.', aid: AIDS.pith, checks: ['Zero peel left', 'Zero white pith left', 'Seeds removed'], verify: 'Only clean translucent citrus flesh remains.' },
+      { id: 'p3', deps: ['herb'], title: isGinger ? 'Scrape Ginger & Check Smart Cap' : `Wash ${isBasil ? 'Basil' : 'Mint'} & Check Smart Cap`, setting: 'Smart Cap CLOSED', seconds: 60, adapted: sel.herb !== 'mint', desc: `${isGinger ? 'Scrape skin off ginger with a teaspoon edge.' : 'Swish leaves in cold water and remove woody stems.'} Verify bottom silicone flap is sealed and front Smart Cap is CLOSED.`, checks: [isGinger ? 'Ginger scraped' : 'Leaves washed & stemmed', 'Bottom plug & Smart Cap closed'], verify: 'Pitcher and pulp cup aligned.' }
+    ];
+
+    const cookSteps = [
+      { id: 'c1', deps: ['base', 'herb'], title: isGinger ? 'Cold-Press Watermelon, Ginger & Citrus' : `Cold-Press with Sandwiched ${isBasil ? 'Basil' : 'Mint'}`, setting: 'Kuvings ON', seconds: 120, adapted: isCuke || isGinger || isBasil, desc: isGinger ? 'Feed 2 base chunks, drop in ginger early, then feed citrus and remaining base chunks to flush ginger through.' : 'Feed 2 chunks, drop leaves immediately followed by 2 firm chunks, then citrus and remaining base.', aid: isGinger ? null : AIDS.sandwich, checks: [isGinger ? 'Ginger fed early' : 'Leaves sandwiched between chunks', 'Waited 10 s before opening Smart Cap'], verify: 'Vibrant, aromatic cold-pressed juice dispenses cleanly.' },
+      { id: 'c2', deps: [], title: 'Immediate 240 ml Water Flush', setting: 'Smart Cap CLOSED', seconds: 60, adapted: false, desc: 'Move juice pitcher aside. Close Smart Cap, pour 240 ml plain water into running juicer 15 s, then open to flush.', checks: ['Pitcher moved safely', '240 ml water flushed through'], verify: 'Strainer stays moist and easy to brush.' },
+      { id: 'c3', deps: ['finish'], title: 'Chill, Stir, Season & Serve', setting: 'Over Clear Ice', seconds: 60, adapted: sel.finish !== 'black_salt', desc: `Refrigerate until waffles are plated. Stir 5 s to recombine natural separation, pour over ice${sel.finish === 'none' ? '.' : ', and finish with a pinch of seasoning.'}`, checks: ['Stirred briskly', 'Served icy-cold'], verify: 'Crisp, bright, zero bitterness.' }
+    ];
+
+    const cleanup = [
+      { id: 'cl1', text: 'Disassemble Kuvings drum, auger, and strainer immediately after water flush.' },
+      { id: 'cl2', text: 'Brush strainer mesh under cool running water (< 90 s).' },
+      { id: 'cl3', text: 'Air-dry all parts on a clean dish towel.' }
+    ];
+
+    return {
+      kicker: 'Guide 04 · Cold-Pressed Pairing', title: 'Watermelon, Lime & Mint Cooler',
+      subtitle: 'Bright, non-oxidized cold-pressed cooler engineered for zero pith bitterness.',
+      yieldText: `${Math.round(500 * scale)} ml`, heroSvg, impacts, equipment, ingredients, prepSteps, cookSteps, cleanup,
+      tip: isGinger ? 'Feed ginger early so high-water watermelon chunks flush every drop of ginger zing through the drum.' : 'Always drop lightweight herb leaves right before a firm fruit chunk so the slow auger presses them cleanly.',
+      disabledGroups: []
+    };
+  }
+
+  // ---------------------------------------------------------
+  // STATE, URL HASH SYNC & HAPTICS
+  // ---------------------------------------------------------
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (e) { return {}; }
+  }
+
+  const state = Object.assign({
+    view: 'hub',
+    theme: 'light',
+    focusMode: false,
+    animations: true,
+    haptics: true,
+    audio: true,
+    units: 'both',
+    scales: { g1: 1, g2: 1, g3: 1, g4: 1 },
+    selections: JSON.parse(JSON.stringify(DEFAULT_SELECTIONS)),
+    customPresets: { g1: [], g2: [], g3: [], g4: [] },
+    configOpen: false,
+    checks: {},
+    steps: {},
+    timers: {},
+    gantt: { elapsedSec: 0, running: false, startedAt: null }
+  }, loadState());
+
+  ['g1','g2','g3','g4'].forEach(k => {
+    if (!state.scales[k]) state.scales[k] = 1;
+    if (!state.selections[k]) state.selections[k] = Object.assign({}, DEFAULT_SELECTIONS[k]);
+    if (!state.customPresets[k]) state.customPresets[k] = [];
+  });
+
+  // Parse URL Hash on boot (e.g. #g3?liquid=buttermilk&fat=ghee&scale=2)
+  function applyUrlHash() {
+    const h = window.location.hash.replace(/^#/, '');
+    if (!h) return;
+    const [viewPart, queryPart] = h.split('?');
+    if (VIEWS.some(v => v.id === viewPart)) state.view = viewPart;
+    if (queryPart && state.selections[viewPart]) {
+      const params = new URLSearchParams(queryPart);
+      params.forEach((val, key) => {
+        if (key === 'scale') {
+          const sc = parseFloat(val);
+          if ([0.5, 1, 2, 3].includes(sc)) state.scales[viewPart] = sc;
+        } else if (key in state.selections[viewPart]) {
+          state.selections[viewPart][key] = val;
+        }
+      });
+    }
+  }
+  applyUrlHash();
+
+  function syncUrlHash() {
+    let hash = '#' + state.view;
+    if (state.selections[state.view]) {
+      const params = new URLSearchParams();
+      if (state.scales[state.view] !== 1) params.set('scale', String(state.scales[state.view]));
+      Object.entries(state.selections[state.view]).forEach(([k, v]) => {
+        if (v !== DEFAULT_SELECTIONS[state.view][k]) params.set(k, v);
+      });
+      const qs = params.toString();
+      if (qs) hash += '?' + qs;
+    }
+    try { history.replaceState(null, '', hash); } catch (e) {}
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    syncUrlHash();
+  }
+
+  function vibrate(pattern) {
+    if (state.haptics && navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch (e) {}
+    }
+  }
+
+  let wakeLockObj = null;
+  let toastTimeout = null;
+  let lastUndoSnapshot = null;
+  let flashedStepIds = new Set();
+  let cookModeOpen = false;
+  let cookStepIndex = 0;
+
+  function showToast(msg, withUndo) {
+    const el = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    document.getElementById('toast-undo').style.display = withUndo ? 'inline-block' : 'none';
+    el.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => { el.classList.remove('show'); lastUndoSnapshot = null; }, withUndo ? 5000 : 2600);
+  }
+
+  function playChime() {
+    if (!state.audio) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99].forEach((freq, i) => {
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.value = freq;
+        const t0 = ctx.currentTime + i * 0.14;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.16, t0 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t0); osc.stop(t0 + 0.43);
+      });
+    } catch (e) {}
+  }
+
+  function speakAlert(txt) {
+    if (!state.audio || !('speechSynthesis' in window)) return;
+    try { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(txt)); } catch (e) {}
+  }
+
+  function formatMMSS(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function formatHuman(sec) {
+    const m = Math.floor(sec / 60), r = sec % 60;
+    return m === 0 ? `${r}s` : (r === 0 ? `${m}m` : `${m}m ${r}s`);
+  }
+
+  function formatQty(ing, scale) {
+    if (ing.fixed) return ing.fixed;
+    const m = ing.metric ? ing.metric(scale) : '';
+    const u = ing.us ? ing.us(scale) : '';
+    if (state.units === 'metric') return m || u;
+    if (state.units === 'us') return u || m;
+    return (m && u) ? `${m} / ${u}` : (m || u);
+  }
+
+  // ---------------------------------------------------------
+  // SMART AUTO-RESET FOR ADAPTED STEPS
+  // ---------------------------------------------------------
+  function handleIngredientSwap(vid, groupKey, newVal, labelText) {
+    if (state.selections[vid][groupKey] === newVal) return;
+    state.selections[vid][groupKey] = newVal;
+
+    const r = buildRecipe(vid, state.selections[vid], state.scales[vid]);
+    const refreshed = [];
+    flashedStepIds.clear();
+
+    [...r.prepSteps.map(s => ({ s, p: 'ps' })), ...r.cookSteps.map(s => ({ s, p: 'cs' }))].forEach(({ s, p }) => {
+      if (s.deps && s.deps.includes(groupKey)) {
+        const sid = `${vid}_${p}_${s.id}`;
+        const tid = `${vid}_t_${p}_${s.id}`;
+        flashedStepIds.add(sid);
+        if (state.steps[sid]) {
+          delete state.steps[sid];
+          refreshed.push(s.title);
+        }
+        // Reset affected sub-checks & timer
+        Object.keys(state.checks).forEach(ck => { if (ck.startsWith(sid + '_c')) delete state.checks[ck]; });
+        if (state.timers[tid]) delete state.timers[tid];
+      }
+    });
+
+    vibrate(15);
+    saveState();
+    renderAll();
+    if (refreshed.length) {
+      showToast(`Swapped to ${labelText} · ${refreshed.length} affected step${refreshed.length > 1 ? 's' : ''} refreshed.`);
+    } else {
+      showToast(`Adapted: ${labelText}`);
+    }
+  }
+
+  // ---------------------------------------------------------
+  // HANDS-FREE VOICE COMMANDS (Web Speech API)
+  // ---------------------------------------------------------
+  let recognition = null;
+  let voiceListening = false;
+
+  function toggleVoiceCommands() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = document.getElementById('voice-btn');
+    const lbl = document.getElementById('voice-lbl');
+    if (!SpeechRec) {
+      showToast('Voice commands require Chrome, Edge, or Brave on HTTPS/localhost.');
+      return;
+    }
+    if (voiceListening && recognition) {
+      voiceListening = false;
+      recognition.stop();
+      btn.classList.remove('mic-live');
+      lbl.textContent = 'Voice';
+      showToast('Voice control paused.');
+      return;
+    }
+    recognition = new SpeechRec();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      voiceListening = true;
+      btn.classList.add('mic-live');
+      lbl.textContent = 'Listening';
+      showToast('Voice ON: Say "start timer", "pause", "next step", "mark done", or "add 30".');
+    };
+    recognition.onerror = () => {
+      voiceListening = false;
+      btn.classList.remove('mic-live');
+      lbl.textContent = 'Voice';
+    };
+    recognition.onend = () => {
+      if (voiceListening) { try { recognition.start(); } catch (e) {} }
+    };
+    recognition.onresult = (event) => {
+      const phrase = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
+      executeVoiceCommand(phrase);
+    };
+    try { recognition.start(); } catch (e) { showToast('Could not start microphone.'); }
+  }
+
+  function executeVoiceCommand(phrase) {
+    vibrate(12);
+    if (cookModeOpen) {
+      const steps = getCurrentViewSteps();
+      const cur = steps[cookStepIndex];
+      if (!cur) return;
+      if (phrase.includes('next')) { cookStepIndex = Math.min(steps.length - 1, cookStepIndex + 1); renderCookOverlay(); showToast('Voice: Next step'); }
+      else if (phrase.includes('back') || phrase.includes('previous')) { cookStepIndex = Math.max(0, cookStepIndex - 1); renderCookOverlay(); showToast('Voice: Previous step'); }
+      else if (phrase.includes('start') || phrase.includes('pause') || phrase.includes('stop')) { toggleTimer(cur.tid); renderCookOverlay(); showToast('Voice: Toggled timer'); }
+      else if (phrase.includes('30') || phrase.includes('thirty')) { addTimer30(cur.tid); renderCookOverlay(); showToast('Voice: +30 seconds'); }
+      else if (phrase.includes('done') || phrase.includes('verify')) { document.getElementById('cook-verify').click(); showToast('Voice: Step verified'); }
+      else if (phrase.includes('exit') || phrase.includes('close')) { closeCookMode(); }
+      return;
+    }
+    const activeCard = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)');
+    if (!activeCard) return;
+    const tm = activeCard.querySelector('.timer-module[data-tid]');
+    if ((phrase.includes('start') || phrase.includes('pause')) && tm) { toggleTimer(tm.dataset.tid); showToast('Voice: Toggled timer'); }
+    else if ((phrase.includes('30') || phrase.includes('thirty')) && tm) { addTimer30(tm.dataset.tid); showToast('Voice: +30 seconds'); }
+    else if (phrase.includes('done') || phrase.includes('next')) {
+      const btn = activeCard.querySelector('.done-btn');
+      if (btn) { btn.click(); showToast('Voice: Step verified'); }
+    }
+  }
+
+  // ---------------------------------------------------------
+  // FULL-SCREEN GUIDED COOK MODE
+  // ---------------------------------------------------------
+  function getCurrentViewSteps() {
+    if (state.view === 'hub') {
+      return HUB_TIMELINE.map(st => ({
+        step: st, sid: `hub_s_${st.id}`, tid: `hub_t_s_${st.id}`, phase: '25-Min Sync Timeline'
+      }));
+    }
+    if (state.view === 'ref') return [];
+    const r = buildRecipe(state.view, state.selections[state.view], state.scales[state.view]);
+    return [
+      ...r.prepSteps.map(s => ({ step: s, sid: `${state.view}_ps_${s.id}`, tid: `${state.view}_t_ps_${s.id}`, phase: 'Phase 1 · Preparation' })),
+      ...r.cookSteps.map(s => ({ step: s, sid: `${state.view}_cs_${s.id}`, tid: `${state.view}_t_cs_${s.id}`, phase: 'Phase 2 · Execution' }))
+    ];
+  }
+
+  function openCookMode() {
+    if (state.view === 'ref') switchView('hub');
+    const steps = getCurrentViewSteps();
+    if (!steps.length) return;
+    const firstUndone = steps.findIndex(x => !state.steps[x.sid]);
+    cookStepIndex = firstUndone >= 0 ? firstUndone : 0;
+    cookModeOpen = true;
+    document.getElementById('cook-overlay').classList.add('open');
+    renderCookOverlay();
+  }
+
+  function closeCookMode() {
+    cookModeOpen = false;
+    document.getElementById('cook-overlay').classList.remove('open');
+    renderAll();
+  }
+
+  function renderCookOverlay() {
+    if (!cookModeOpen) return;
+    const steps = getCurrentViewSteps();
+    const item = steps[cookStepIndex];
+    if (!item) return;
+    const { step, sid, tid, phase } = item;
+    const t = ensureTimer(tid, state.view, step.title, step.seconds);
+    const isDone = !!state.steps[sid];
+
+    document.getElementById('cook-counter').textContent = `${phase.toUpperCase()} · STEP ${cookStepIndex + 1} OF ${steps.length}`;
+    document.getElementById('cook-prog-fill').style.width = `${Math.round(((cookStepIndex + 1) / steps.length) * 100)}%`;
+
+    const aidHtml = step.aid ? `<div class="visual-aid"><div class="visual-aid-svg">${step.aid.svg}</div><div class="visual-aid-text">${step.aid.text}</div></div>` : '';
+    const subHtml = (step.checks && step.checks.length)
+      ? `<ul class="sub-checks">${step.checks.map((c, ci) => {
+          const cid = `${sid}_c${ci}`, ck = !!state.checks[cid];
+          return `<li class="${ck ? 'checked' : ''}" data-cook-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span>${c}</span></li>`;
+        }).join('')}</ul>` : '';
+
+    document.getElementById('cook-stage').innerHTML = `
+      <div class="cook-stage-top">
+        <h2>${step.title}</h2>
+        <span class="step-setting">${step.setting}</span>
+      </div>
+      <p class="cook-desc">${step.desc}</p>
+      ${aidHtml}
+      ${subHtml}
+      <div class="verify-line"><strong>Verify:</strong> <span>${step.verify}</span></div>
+      <div class="cook-timer-hero">
+        <div class="cook-timer-digits ${t.done ? 'done' : ''}" id="cook-digits">${formatMMSS(t.remainingMs)}</div>
+        <div class="cook-timer-btns">
+          <button type="button" class="cook-big-btn primary" id="cook-t-toggle">${t.running ? 'Pause' : (t.done ? 'Restart' : 'Start Timer')}</button>
+          <button type="button" class="cook-big-btn" id="cook-t-30">+30s</button>
+          <button type="button" class="cook-big-btn" id="cook-t-rst">Reset</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('cook-prev').disabled = cookStepIndex === 0;
+    document.getElementById('cook-next').textContent = cookStepIndex === steps.length - 1 ? 'Finish ✓' : 'Next Step →';
+    const vBtn = document.getElementById('cook-verify');
+    vBtn.textContent = isDone ? '✓ Step Verified' : 'Mark Step Verified';
+    vBtn.classList.toggle('ok', !isDone);
+
+    document.getElementById('cook-t-toggle').addEventListener('click', () => { toggleTimer(tid); renderCookOverlay(); });
+    document.getElementById('cook-t-30').addEventListener('click', () => { addTimer30(tid); renderCookOverlay(); });
+    document.getElementById('cook-t-rst').addEventListener('click', () => { resetTimer(tid); renderCookOverlay(); });
+
+    document.querySelectorAll('[data-cook-chk]').forEach(li => {
+      const id = li.dataset.cookChk, cb = li.querySelector('input');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('checked', cb.checked);
+        state.checks[id] = cb.checked;
+        vibrate(10);
+        saveState();
+      });
+    });
+  }
+
+  // ---------------------------------------------------------
+  // CHROME, PROGRESS & TIMERS
+  // ---------------------------------------------------------
+  function applyThemeAndChrome() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const vObj = VIEWS.find(v => v.id === state.view) || VIEWS[0];
+    document.documentElement.style.setProperty('--accent', vObj.accent);
+    document.body.classList.toggle('focus-mode', state.focusMode);
+    document.body.classList.toggle('reduce-motion', !state.animations);
+
+    const setSt = (id, on) => {
+      const el = document.getElementById(id);
+      if (el) { el.textContent = on ? 'ON' : 'OFF'; el.classList.toggle('on', on); }
+    };
+    setSt('st-focus', state.focusMode);
+    setSt('st-motion', state.animations);
+    setSt('st-haptics', state.haptics);
+    setSt('st-audio', state.audio);
+    setSt('st-theme', state.theme === 'dark');
+  }
+
+  function renderHeaderTabs() {
+    document.getElementById('tab-bar').innerHTML = VIEWS.map(v => `
+      <button type="button" class="tab-btn ${state.view === v.id ? 'active' : ''}" data-view="${v.id}">
+        <span class="tab-dot" style="background:${v.dot}"></span>${v.label}
+      </button>
+    `).join('');
+    document.getElementById('tab-bar').querySelectorAll('[data-view]').forEach(b => {
+      b.addEventListener('click', () => switchView(b.dataset.view));
+    });
+    document.getElementById('mobile-nav').innerHTML = VIEWS.map(v => `<option value="${v.id}" ${state.view === v.id ? 'selected' : ''}>${v.label}</option>`).join('');
+  }
+
+  function switchView(viewId) {
+    state.view = viewId;
+    saveState();
+    renderAll();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function calcRecipeProgress(vid) {
+    if (vid === 'ref') return { done: 0, total: 0, pct: 100 };
+    if (vid === 'hub') {
+      const ids = HUB_TIMELINE.map(t => `hub_s_${t.id}`);
+      const done = ids.filter(id => state.steps[id]).length;
+      return { done, total: ids.length, pct: Math.round((done / ids.length) * 100) };
+    }
+    const r = buildRecipe(vid, state.selections[vid], state.scales[vid]);
+    const checkIds = [...r.equipment.map(e => `${vid}_eq_${e.id}`), ...r.ingredients.map(i => `${vid}_ing_${i.id}`), ...r.cleanup.map(c => `${vid}_cl_${c.id}`)];
+    const stepIds = [...r.prepSteps.map(s => `${vid}_ps_${s.id}`), ...r.cookSteps.map(s => `${vid}_cs_${s.id}`)];
+    const total = checkIds.length + stepIds.length;
+    const done = checkIds.filter(id => state.checks[id]).length + stepIds.filter(id => state.steps[id]).length;
+    return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+  }
+
+  function updateHeaderProgress() {
+    const p = calcRecipeProgress(state.view);
+    document.getElementById('hdr-prog-fill').style.width = p.pct + '%';
+    document.getElementById('hdr-prog-num').textContent = state.view === 'ref' ? 'Guide' : `${p.pct}%`;
+    updateFocusHighlight();
+  }
+
+  function updateFocusHighlight(autoScroll) {
+    const cards = Array.from(document.querySelectorAll('.step-card'));
+    cards.forEach(c => c.classList.remove('focus-active'));
+    if (!state.focusMode) return;
+    const next = cards.find(c => !c.classList.contains('done'));
+    if (next) {
+      next.classList.add('focus-active');
+      if (autoScroll) next.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function ensureTimer(timerId, view, label, baseSec) {
+    if (!state.timers[timerId] || state.timers[timerId].baseSec !== baseSec) {
+      state.timers[timerId] = {
+        id: timerId, view, label,
+        short: label.length > 15 ? label.slice(0, 14) + '…' : label,
+        baseSec, totalSec: baseSec, remainingMs: baseSec * 1000,
+        endAt: null, running: false, done: false
+      };
+    }
+    return state.timers[timerId];
+  }
+
+  function toggleTimer(tid) {
+    const t = state.timers[tid];
+    if (!t) return;
+    vibrate(14);
+    if (t.done || t.remainingMs <= 0) { t.remainingMs = t.totalSec * 1000; t.done = false; }
+    if (t.running) { t.remainingMs = Math.max(0, t.endAt - Date.now()); t.running = false; t.endAt = null; }
+    else { t.running = true; t.done = false; t.endAt = Date.now() + t.remainingMs; }
+    saveState();
+    renderTimerDOM(t);
+  }
+
+  function addTimer30(tid) {
+    const t = state.timers[tid];
+    if (!t) return;
+    vibrate(10);
+    t.totalSec += 30; t.remainingMs += 30000;
+    if (t.running) t.endAt += 30000;
+    t.done = false;
+    saveState();
+    renderTimerDOM(t);
+  }
+
+  function resetTimer(tid) {
+    const t = state.timers[tid];
+    if (!t) return;
+    t.running = false; t.done = false; t.totalSec = t.baseSec; t.remainingMs = t.baseSec * 1000; t.endAt = null;
+    saveState();
+    renderTimerDOM(t);
+  }
+
+  function renderTimerDOM(t) {
+    const box = document.querySelector(`.timer-module[data-tid="${t.id}"]`);
+    if (box) {
+      box.querySelector('.ring-time').textContent = formatMMSS(t.remainingMs);
+      const frac = t.totalSec > 0 ? Math.max(0, Math.min(1, t.remainingMs / (t.totalSec * 1000))) : 0;
+      box.querySelector('.ring-fg').style.strokeDashoffset = CIRCUMFERENCE * (1 - frac);
+      box.classList.toggle('running', t.running);
+      box.classList.toggle('finished', t.done);
+      box.querySelector('[data-act="toggle"]').textContent = t.running ? 'Pause' : (t.done ? 'Again' : 'Start');
+    }
+    if (cookModeOpen) {
+      const steps = getCurrentViewSteps();
+      if (steps[cookStepIndex] && steps[cookStepIndex].tid === t.id) {
+        const dEl = document.getElementById('cook-digits');
+        if (dEl) { dEl.textContent = formatMMSS(t.remainingMs); dEl.classList.toggle('done', t.done); }
+      }
+    }
+  }
+
+  function renderStepCard(view, prefix, idx, step) {
+    const sid = `${view}_${prefix}_${step.id}`;
+    const tid = `${view}_t_${prefix}_${step.id}`;
+    const t = ensureTimer(tid, view, step.title, step.seconds);
+    const isDone = !!state.steps[sid];
+    const isFlashed = flashedStepIds.has(sid);
+    const aidHtml = step.aid ? `<div class="visual-aid"><div class="visual-aid-svg">${step.aid.svg}</div><div class="visual-aid-text">${step.aid.text}</div></div>` : '';
+    const subHtml = (step.checks && step.checks.length)
+      ? `<ul class="sub-checks">${step.checks.map((c, ci) => {
+          const cid = `${sid}_c${ci}`, ck = !!state.checks[cid];
+          return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span>${c}</span></li>`;
+        }).join('')}</ul>` : '';
+
+    return `
+      <article class="step-card ${step.adapted ? 'adapted' : ''} ${isDone ? 'done' : ''} ${isFlashed ? 'flash-updated' : ''}" data-step-card="${sid}">
+        <div>
+          <div class="step-head">
+            <span class="step-idx">${idx}</span>
+            <span class="step-title">${step.title}${step.adapted ? '<span class="adapted-dot">Adapted</span>' : ''}</span>
+            <span class="step-setting">${step.setting}</span>
+          </div>
+          <p class="step-desc">${step.desc}</p>
+          ${aidHtml}
+          ${subHtml}
+          <div class="verify-line"><strong>Verify:</strong> <span>${step.verify}</span></div>
+        </div>
+        <div class="timer-module ${t.running ? 'running' : ''} ${t.done ? 'finished' : ''}" data-tid="${tid}">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 68 68">
+              <circle class="ring-bg" cx="34" cy="34" r="29"></circle>
+              <circle class="ring-fg" cx="34" cy="34" r="29" stroke-dasharray="${CIRCUMFERENCE}" stroke-dashoffset="0"></circle>
+            </svg>
+            <span class="ring-time">${formatMMSS(t.remainingMs)}</span>
+          </div>
+          <div class="t-row">
+            <button type="button" class="t-btn primary" data-act="toggle">${t.running ? 'Pause' : 'Start'}</button>
+            <button type="button" class="t-btn" data-act="add30">+30s</button>
+            <button type="button" class="t-btn" data-act="reset">Reset</button>
+          </div>
+          <button type="button" class="done-btn ${isDone ? 'is-done' : ''}" data-sid="${sid}">${isDone ? 'Verified' : 'Mark Done'}</button>
+        </div>
+      </article>
+    `;
+  }
+
+  // ---------------------------------------------------------
+  // VIEW RENDERERS
+  // ---------------------------------------------------------
+  function updateGanttVisuals() {
+    if (state.view !== 'hub') return;
+    const totalSec = 25 * 60;
+    const curSec = Math.min(totalSec, state.gantt.elapsedSec);
+    const pct = (curSec / totalSec) * 100;
+    const min = curSec / 60;
+
+    const clk = document.getElementById('gantt-clock');
+    const ph = document.getElementById('gantt-playhead');
+    const sc = document.getElementById('gantt-scrub');
+    const nowBox = document.getElementById('gantt-now');
+    const tBtn = document.getElementById('gantt-toggle');
+    if (!clk) return;
+
+    clk.textContent = `${formatMMSS(curSec * 1000)} / 25:00`;
+    ph.style.left = pct + '%';
+    sc.value = Math.floor(curSec);
+    tBtn.textContent = state.gantt.running ? 'Pause Sync' : (curSec >= totalSec ? 'Restart' : 'Start 25m Sync');
+
+    const activeTasks = [];
+    document.querySelectorAll('.gantt-bar').forEach(bar => {
+      const s = parseFloat(bar.dataset.start), e = parseFloat(bar.dataset.end);
+      const isNow = min >= s && min < e;
+      bar.classList.toggle('active-now', isNow);
+      if (isNow) activeTasks.push(`<strong>${bar.dataset.lane}:</strong> ${bar.textContent}`);
+    });
+    nowBox.innerHTML = activeTasks.length
+      ? `<span class="panel-tag">Active Now</span> ${activeTasks.join(' &nbsp;·&nbsp; ')}`
+      : (curSec >= totalSec ? `<span class="panel-tag">Complete</span> All 4 breakfast items ready to serve!` : `<span class="panel-tag">Ready</span> Press <strong>Start 25m Sync</strong> or drag the timeline slider to preview overlapping tasks.`);
+  }
+
+  function renderHubView() {
+    const gProgs = ['g1','g2','g3','g4'].map(id => ({ id, p: calcRecipeProgress(id) }));
+    const avg = Math.round(gProgs.reduce((a, x) => a + x.p.pct, 0) / 4);
+    const meta = {
+      g1: { k: '01 · Compote', n: 'Spiced Citrus-Cranberry', d: 'Kuvings citrus base · 12m cook', c: '#8f1d2c' },
+      g2: { k: '02 · Warm Glaze', n: 'Caramelized Apple-Cinnamon', d: '6 mm dice · Kuvings apple glaze', c: '#b45d18' },
+      g3: { k: '03 · Main Base', n: 'Crisp Belgian Waffles', d: 'Belgian Waffle Co. mix · Wire rack', c: '#a36810' },
+      g4: { k: '04 · Pairing', n: 'Watermelon, Lime & Mint', d: 'Cold-pressed · Zero pith', c: '#1a7450' }
+    };
+
+    const tiles = gProgs.map(({ id, p }) => {
+      const m = meta[id];
+      return `
+        <button type="button" class="hub-tile" style="--tile-accent:${m.c}" data-open-view="${id}">
+          <span class="tile-kicker">${m.k}</span>
+          <span class="tile-name">${m.n}</span>
+          <span class="tile-desc">${m.d}</span>
+          <div class="tile-bar"><div class="tile-fill" style="width:${p.pct}%"></div></div>
+          <div class="tile-foot"><span>Open Guide</span><span>${p.pct}%</span></div>
+        </button>
+      `;
+    }).join('');
+
+    const lanesHtml = GANTT_LANES.map(lane => {
+      const bars = lane.bars.map(b => {
+        const left = (b.start / 25) * 100, width = ((b.end - b.start) / 25) * 100;
+        return `<button type="button" class="gantt-bar" style="left:${left}%; width:${width}%; background:${lane.color};" data-start="${b.start}" data-end="${b.end}" data-lane="${lane.name}" data-jump-step="hub_s_${b.stepId}" title="${b.label} (${b.start}–${b.end}m)">${b.label}</button>`;
+      }).join('');
+      return `
+        <div class="gantt-lane">
+          <div class="lane-label"><span class="tab-dot" style="background:${lane.color}"></span>${lane.name}</div>
+          <div class="lane-track">${bars}</div>
+        </div>
+      `;
+    }).join('');
+
+    const timelineHtml = HUB_TIMELINE.map((st, idx) => renderStepCard('hub', 's', idx + 1, st)).join('');
+
+    return `
+      <section class="editorial-hero">
+        <div>
+          <div class="kicker">Unified Culinary Workspace · v7 Pro</div>
+          <h1>Belgian Waffle Breakfast Studio</h1>
+          <p class="hero-sub">Run the live 4-lane parallel Gantt scheduler below, launch hands-free Voice or Full-Screen Cook Mode from the top bar, or jump into any adaptive recipe guide.</p>
+          <div class="spec-row">
+            <span class="spec-chip">Total Sync: 25 min</span>
+            <span class="spec-chip">4 Parallel Lanes</span>
+            <span class="spec-chip">Recipes Avg: ${avg}%</span>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <svg width="130" height="130" viewBox="0 0 130 130" fill="none" class="anim-float">
+            <circle cx="65" cy="65" r="56" stroke="rgba(91,75,138,0.22)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+            <circle cx="42" cy="42" r="19" fill="#8f1d2c" class="anim-pop"/>
+            <rect x="68" y="23" width="38" height="38" rx="9" fill="#b45d18" class="anim-pop-d1"/>
+            <rect x="23" y="68" width="38" height="38" rx="9" fill="#d9932c" stroke="#8a520a" stroke-width="2" class="anim-pop-d1"/>
+            <circle cx="87" cy="87" r="19" fill="#1a7450" class="anim-pop"/>
+            <circle cx="87" cy="87" r="9" fill="#d94862"/>
+          </svg>
+        </div>
+      </section>
+
+      <div class="hub-tiles">${tiles}</div>
+
+      <section class="panel gantt-panel">
+        <div class="panel-head">
+          <h2>Interactive 4-Lane Parallel Gantt Schedule</h2>
+          <span class="panel-tag">Click Any Bar to Jump</span>
+        </div>
+        <div class="gantt-controls">
+          <span class="gantt-clock" id="gantt-clock">00:00 / 25:00</span>
+          <input type="range" class="gantt-scrubber" id="gantt-scrub" min="0" max="1500" value="${Math.floor(state.gantt.elapsedSec)}" aria-label="Scrub 25-minute timeline" />
+          <div style="display:flex; gap:0.4rem;">
+            <button type="button" class="icon-btn primary" id="gantt-toggle">Start 25m Sync</button>
+            <button type="button" class="icon-btn" id="gantt-reset">Reset</button>
+          </div>
+        </div>
+        <div class="gantt-wrap">
+          <div class="gantt-board">
+            <div class="gantt-axis">
+              <span>STATION</span>
+              <div class="gantt-ticks"><span>0m</span><span>5m</span><span>10m</span><span>15m</span><span>20m</span><span>25m</span></div>
+            </div>
+            <div style="position:relative;">
+              <div class="gantt-lanes">${lanesHtml}</div>
+              <div style="position:absolute; top:0; bottom:0; left:148px; right:0; pointer-events:none;">
+                <div class="gantt-playhead" id="gantt-playhead"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="gantt-now-banner" id="gantt-now"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Minute-by-Minute Checklist Steps</h2>
+          <span class="panel-tag">Persistent Timers</span>
+        </div>
+        <div class="step-list">${timelineHtml}</div>
+      </section>
+    `;
+  }
+
+  function renderRecipeView(vid) {
+    const sel = state.selections[vid], scale = state.scales[vid];
+    const r = buildRecipe(vid, sel, scale);
+    const prepSec = r.prepSteps.reduce((a, s) => a + s.seconds, 0);
+    const cookSec = r.cookSteps.reduce((a, s) => a + s.seconds, 0);
+
+    const builtinBtns = BUILTIN_PRESETS[vid].map((p, idx) => `<button type="button" class="preset-pill" data-load-builtin="${idx}">${p.name}</button>`).join('');
+    const customBtns = state.customPresets[vid].map((p, idx) => `<button type="button" class="preset-pill" data-load-custom="${idx}">${p.name}<span class="preset-del" data-del-custom="${idx}" title="Delete preset">×</span></button>`).join('');
+
+    const cfgGroups = OPTION_GROUPS[vid].map(g => {
+      const dis = r.disabledGroups.includes(g.key);
+      return `
+        <div class="cfg-group ${dis ? 'disabled' : ''}">
+          <div class="cfg-label"><span>${g.label}</span>${dis ? '<span>Skipped</span>' : ''}</div>
+          <div class="seg-pills">
+            ${g.options.map(o => `<button type="button" class="seg-btn ${sel[g.key] === o.value ? 'active' : ''}" data-cfg-g="${g.key}" data-cfg-v="${o.value}">${o.label}</button>`).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const impactHtml = r.impacts.length
+      ? `<div class="impact-strip has-swaps"><strong>${r.impacts.length} Active Adaptation${r.impacts.length > 1 ? 's' : ''}:</strong><ul>${r.impacts.map(i => `<li>${i}</li>`).join('')}</ul></div>`
+      : `<div class="impact-strip"><strong>Standard Base Recipe:</strong> Toggle any ingredient above—affected steps auto-refresh while unrelated checkboxes stay intact.</div>`;
+
+    const ingList = r.ingredients.map(i => {
+      const cid = `${vid}_ing_${i.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${formatQty(i, scale)}</span>${i.text}${i.adapted ? '<span class="adapted-dot">Adapted</span>' : ''}</span></li>`;
+    }).join('');
+    const eqList = r.equipment.map(e => {
+      const cid = `${vid}_eq_${e.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt">${e.text}${e.adapted ? '<span class="adapted-dot">Adapted</span>' : ''}</span></li>`;
+    }).join('');
+    const clList = r.cleanup.map(c => {
+      const cid = `${vid}_cl_${c.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt">${c.text}</span></li>`;
+    }).join('');
+
+    return `
+      <section class="editorial-hero">
+        <div>
+          <div class="kicker">${r.kicker}</div>
+          <h1>${r.title}</h1>
+          <p class="hero-sub">${r.subtitle}</p>
+          <div class="spec-row">
+            <span class="spec-chip">Prep ${formatHuman(prepSec)}</span>
+            <span class="spec-chip">Execute ${formatHuman(cookSec)}</span>
+            <span class="spec-chip">Yield ${r.yieldText}</span>
+            <span class="spec-chip ${r.impacts.length ? 'adapted' : ''}">${r.impacts.length ? `${r.impacts.length} Swaps Active` : `Standard · ${scale}×`}</span>
+          </div>
+        </div>
+        <div class="hero-visual">${r.heroSvg}</div>
+      </section>
+
+      <section class="config-bar ${state.configOpen ? 'expanded' : ''}" id="config-bar">
+        <div class="config-summary" id="config-toggle">
+          <div class="config-summary-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>
+            <span>Adapt Ingredients &amp; Saved Presets</span>
+            <span class="config-summary-meta">(${r.impacts.length ? `${r.impacts.length} active swap${r.impacts.length > 1 ? 's' : ''}` : 'all defaults'})</span>
+          </div>
+          <span class="config-summary-meta">${state.configOpen ? 'Hide ▲' : 'Edit Swaps & Presets ▼'}</span>
+        </div>
+        <div class="config-body">
+          <div class="presets-strip">
+            <div class="presets-left">
+              <span class="rail-row-label">Presets:</span>
+              ${builtinBtns}${customBtns}
+            </div>
+            <button type="button" class="seg-btn" id="save-preset-btn">+ Save Current as Preset</button>
+          </div>
+          <div class="config-grid">${cfgGroups}</div>
+          ${impactHtml}
+        </div>
+      </section>
+
+      <div class="split-layout">
+        <aside class="sticky-rail">
+          <section class="panel">
+            <div class="panel-head"><h2>Ingredients</h2><span class="panel-tag">${scale}× Batch</span></div>
+            <div class="rail-controls">
+              <div class="rail-row">
+                <span class="rail-row-label">Scale</span>
+                <div class="seg-pills">${[0.5, 1, 2, 3].map(sc => `<button type="button" class="seg-btn ${scale === sc ? 'active' : ''}" data-scale="${sc}">${sc}×</button>`).join('')}</div>
+              </div>
+              <div class="rail-row">
+                <span class="rail-row-label">Units</span>
+                <div class="seg-pills">
+                  <button type="button" class="seg-btn ${state.units === 'metric' ? 'active' : ''}" data-unit="metric">g/ml</button>
+                  <button type="button" class="seg-btn ${state.units === 'us' ? 'active' : ''}" data-unit="us">Cups</button>
+                  <button type="button" class="seg-btn ${state.units === 'both' ? 'active' : ''}" data-unit="both">Both</button>
+                </div>
+              </div>
+            </div>
+            <ul class="checklist">${ingList}</ul>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Equipment</h2><span class="panel-tag">Stage First</span></div>
+            <ul class="checklist">${eqList}</ul>
+          </section>
+        </aside>
+
+        <div class="main-col">
+          <section class="panel">
+            <div class="panel-head"><h2>Phase 1 · Preparation</h2><span class="panel-tag">${formatHuman(prepSec)}</span></div>
+            <div class="step-list">${r.prepSteps.map((s, i) => renderStepCard(vid, 'ps', i + 1, s)).join('')}</div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Phase 2 · Execution</h2><span class="panel-tag">${formatHuman(cookSec)}</span></div>
+            <div class="step-list">${r.cookSteps.map((s, i) => renderStepCard(vid, 'cs', i + 1, s)).join('')}</div>
+            <div class="callout-tip"><strong>Chef's Note:</strong> ${r.tip}</div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h2>Phase 3 · Kitchen Reset</h2><span class="panel-tag">Cleanup</span></div>
+            <ul class="checklist">${clList}</ul>
+          </section>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderReferenceView() {
+    return `
+      <section class="editorial-hero">
+        <div>
+          <div class="kicker">Visual Reference &amp; Troubleshooting</div>
+          <h1>Animated Cooking Aids &amp; Technique Guide</h1>
+          <p class="hero-sub">Live animated visual cues for heat calibration, knife sizing, waffle crispness, Kuvings cold-pressing, voice commands, and instant troubleshooting.</p>
+          <div class="spec-row">
+            <span class="spec-chip">Heat Scale</span>
+            <span class="spec-chip">10 Animated Diagrams</span>
+            <span class="spec-chip">Voice Commands</span>
+            <span class="spec-chip">Troubleshooting</span>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <svg width="124" height="124" viewBox="0 0 124 124" fill="none" class="anim-float">
+            <circle cx="62" cy="62" r="52" stroke="rgba(29,78,216,0.2)" stroke-width="1.3" stroke-dasharray="4 5" class="anim-orbit"/>
+            <rect x="24" y="26" width="76" height="72" rx="10" fill="#1d4ed8" opacity="0.1" stroke="#1d4ed8" stroke-width="2"/>
+            <line x1="36" y1="46" x2="88" y2="46" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round" class="anim-sweep"/>
+            <line x1="36" y1="62" x2="76" y2="62" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="36" y1="78" x2="66" y2="78" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </section>
+
+      <div class="ref-grid">
+        <section class="panel">
+          <div class="panel-head"><h2>Stovetop Heat Calibration</h2><span class="panel-tag">1 – 10 Scale</span></div>
+          <table class="ref-table">
+            <thead><tr><th>Setting</th><th>Visual Flame / Surface Cue</th><th>Used For</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Med-Low (3/10)</strong></td><td>Small steady rim bubbles; zero splattering</td><td>Cranberry simmer</td></tr>
+              <tr><td><strong>Med-Low (4/10)</strong></td><td>Gentle sizzle; butter foams gently</td><td>Banana caramel sear</td></tr>
+              <tr><td><strong>Medium (5/10)</strong></td><td>Active even simmer; steady steam</td><td>Sugar dissolve, apple glaze</td></tr>
+              <tr><td><strong>Med-High (7/10)</strong></td><td>Waffle iron ready light ON; instant sizzle</td><td>Belgian waffle bake</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Shortcuts &amp; Voice Commands</h2><span class="panel-tag">Hands-Free</span></div>
+          <table class="ref-table">
+            <thead><tr><th>Key</th><th>Action</th><th>Voice Phrase</th></tr></thead>
+            <tbody>
+              <tr><td><span class="kbd">G</span></td><td>Open Guided Cook Mode</td><td><em>"Next step" / "Previous"</em></td></tr>
+              <tr><td><span class="kbd">Space</span></td><td>Start / Pause active timer</td><td><em>"Start timer" / "Pause"</em></td></tr>
+              <tr><td><span class="kbd">Enter</span></td><td>Verify active step</td><td><em>"Mark done" / "Add 30"</em></td></tr>
+              <tr><td><span class="kbd">F</span> / <span class="kbd">D</span></td><td>Focus Mode / Dark Theme</td><td><em>"Exit" (closes Cook Mode)</em></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      <section class="panel" style="margin-bottom:1.2rem;">
+        <div class="panel-head"><h2>Core Technique Visual Aids (Animated)</h2><span class="panel-tag">6 Key Cues</span></div>
+        <div class="ref-grid" style="margin-bottom:0;">
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.pith.svg}</div><div class="visual-aid-text">${AIDS.pith.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.simmer.svg}</div><div class="visual-aid-text">${AIDS.simmer.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.nappe.svg}</div><div class="visual-aid-text">${AIDS.nappe.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.dice6mm.svg}</div><div class="visual-aid-text">${AIDS.dice6mm.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.steamCurve.svg}</div><div class="visual-aid-text">${AIDS.steamCurve.text}</div></div>
+          <div class="visual-aid"><div class="visual-aid-svg">${AIDS.sandwich.svg}</div><div class="visual-aid-text">${AIDS.sandwich.text}</div></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Instant Troubleshooting Matrix</h2><span class="panel-tag">Quick Fixes</span></div>
+        <table class="ref-table">
+          <thead><tr><th>Symptom</th><th>Likely Cause</th><th>Immediate Fix</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Cranberry compote too runny</strong></td><td>Under-reduced or still piping hot</td><td>Simmer 2 min more; pectin thickens sharply during 10-min rest.</td></tr>
+            <tr><td><strong>Cranberry compote tastes bitter</strong></td><td>White citrus pith or high-heat boil</td><td>Remove peel immediately; stir in 1 tsp sugar + tiny pinch of salt.</td></tr>
+            <tr><td><strong>Waffles turn soggy after baking</strong></td><td>Stacked on a flat plate while hot</td><td>Re-crisp 60 s in hot iron or toaster, then rest single-layer on wire rack.</td></tr>
+            <tr><td><strong>Waffle tears when opening iron</strong></td><td>Opened before 3 min or under-greased</td><td>Close lid 60 s longer; brush top &amp; bottom plates before next pour.</td></tr>
+            <tr><td><strong>Apple glaze scorching on bottom</strong></td><td>Heat above 5/10 or insufficient liquid</td><td>Drop to 3/10, splash in 1 tbsp water/juice, scrape glazed bits gently.</td></tr>
+            <tr><td><strong>Kuvings mint leaves not pressing</strong></td><td>Dropped alone on top of auger</td><td>Follow immediately with 2 firm watermelon chunks to push leaves through.</td></tr>
+          </tbody>
+        </table>
+      </section>
+    `;
+  }
+
+  // ---------------------------------------------------------
+  // MASTER RENDER & EVENT BINDING
+  // ---------------------------------------------------------
+  function renderAll() {
+    applyThemeAndChrome();
+    renderHeaderTabs();
+    const root = document.getElementById('app-root');
+
+    if (state.view === 'hub') root.innerHTML = renderHubView();
+    else if (state.view === 'ref') root.innerHTML = renderReferenceView();
+    else root.innerHTML = renderRecipeView(state.view);
+
+    // Hub tile & Gantt bindings
+    root.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.openView)));
+    if (state.view === 'hub') {
+      updateGanttVisuals();
+      document.getElementById('gantt-toggle').addEventListener('click', () => {
+        if (state.gantt.elapsedSec >= 1500) state.gantt.elapsedSec = 0;
+        if (state.gantt.running) {
+          state.gantt.running = false;
+          state.gantt.startedAt = null;
+        } else {
+          state.gantt.running = true;
+          state.gantt.startedAt = Date.now() - state.gantt.elapsedSec * 1000;
+        }
+        vibrate(15);
+        saveState();
+        updateGanttVisuals();
+      });
+      document.getElementById('gantt-reset').addEventListener('click', () => {
+        state.gantt = { elapsedSec: 0, running: false, startedAt: null };
+        saveState();
+        updateGanttVisuals();
+      });
+      document.getElementById('gantt-scrub').addEventListener('input', (e) => {
+        state.gantt.elapsedSec = parseInt(e.target.value, 10) || 0;
+        if (state.gantt.running) state.gantt.startedAt = Date.now() - state.gantt.elapsedSec * 1000;
+        updateGanttVisuals();
+      });
+      root.querySelectorAll('.gantt-bar[data-jump-step]').forEach(bar => {
+        bar.addEventListener('click', () => {
+          const el = document.querySelector(`[data-step-card="${bar.dataset.jumpStep}"]`);
+          if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash-updated'); setTimeout(() => el.classList.remove('flash-updated'), 1100); }
+        });
+      });
+    }
+
+    // Config drawer & presets
+    const cfgToggle = document.getElementById('config-toggle');
+    if (cfgToggle) {
+      cfgToggle.addEventListener('click', () => {
+        state.configOpen = !state.configOpen;
+        saveState();
+        document.getElementById('config-bar').classList.toggle('expanded', state.configOpen);
+        cfgToggle.querySelector('.config-summary-meta:last-child').textContent = state.configOpen ? 'Hide ▲' : 'Edit Swaps & Presets ▼';
+      });
+    }
+
+    root.querySelectorAll('[data-load-builtin]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = BUILTIN_PRESETS[state.view][parseInt(btn.dataset.loadBuiltin, 10)];
+        state.selections[state.view] = Object.assign({}, p.sel);
+        state.scales[state.view] = p.scale;
+        vibrate(14);
+        saveState();
+        renderAll();
+        showToast(`Loaded preset: ${p.name}`);
+      });
+    });
+
+    root.querySelectorAll('[data-load-custom]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        if (e.target.dataset.delCustom !== undefined) {
+          e.stopPropagation();
+          state.customPresets[state.view].splice(parseInt(e.target.dataset.delCustom, 10), 1);
+          saveState();
+          renderAll();
+          showToast('Preset deleted.');
+          return;
+        }
+        const p = state.customPresets[state.view][parseInt(btn.dataset.loadCustom, 10)];
+        state.selections[state.view] = Object.assign({}, p.sel);
+        state.scales[state.view] = p.scale;
+        vibrate(14);
+        saveState();
+        renderAll();
+        showToast(`Loaded preset: ${p.name}`);
+      });
+    });
+
+    const savePresetBtn = document.getElementById('save-preset-btn');
+    if (savePresetBtn) {
+      savePresetBtn.addEventListener('click', () => {
+        const name = prompt('Name this preset (e.g., "Weekend Extra Crisp"):');
+        if (!name || !name.trim()) return;
+        state.customPresets[state.view].push({
+          name: name.trim().slice(0, 28),
+          scale: state.scales[state.view],
+          sel: Object.assign({}, state.selections[state.view])
+        });
+        saveState();
+        renderAll();
+        showToast(`Saved preset: ${name.trim()}`);
+      });
+    }
+
+    root.querySelectorAll('[data-cfg-g]').forEach(btn => {
+      btn.addEventListener('click', () => handleIngredientSwap(state.view, btn.dataset.cfgG, btn.dataset.cfgV, btn.textContent));
+    });
+
+    root.querySelectorAll('[data-scale]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.scales[state.view] = parseFloat(btn.dataset.scale);
+        vibrate(10);
+        saveState();
+        renderAll();
+        showToast(`Scaled batch to ${state.scales[state.view]}×`);
+      });
+    });
+
+    root.querySelectorAll('[data-unit]').forEach(btn => {
+      btn.addEventListener('click', () => { state.units = btn.dataset.unit; saveState(); renderAll(); });
+    });
+
+    root.querySelectorAll('li[data-chk]').forEach(li => {
+      const id = li.dataset.chk, cb = li.querySelector('input[type="checkbox"]');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('checked', cb.checked);
+        state.checks[id] = cb.checked;
+        vibrate(8);
+        saveState();
+        updateHeaderProgress();
+      });
+    });
+
+    root.querySelectorAll('.done-btn[data-sid]').forEach(btn => {
+      const sid = btn.dataset.sid, card = btn.closest('.step-card');
+      btn.addEventListener('click', () => {
+        const next = !state.steps[sid];
+        state.steps[sid] = next;
+        btn.classList.toggle('is-done', next);
+        card.classList.toggle('done', next);
+        btn.textContent = next ? 'Verified' : 'Mark Done';
+        vibrate(next ? [15, 30, 15] : 10);
+        saveState();
+        updateHeaderProgress();
+        if (next && state.focusMode) updateFocusHighlight(true);
+      });
+    });
+
+    root.querySelectorAll('.timer-module[data-tid]').forEach(box => {
+      const tid = box.dataset.tid, t = state.timers[tid];
+      if (!t) return;
+      renderTimerDOM(t);
+      box.querySelector('[data-act="toggle"]').addEventListener('click', () => toggleTimer(tid));
+      box.querySelector('[data-act="add30"]').addEventListener('click', () => addTimer30(tid));
+      box.querySelector('[data-act="reset"]').addEventListener('click', () => resetTimer(tid));
+    });
+
+    flashedStepIds.clear();
+    updateHeaderProgress();
+  }
+
+  // Global 250ms Drift-Free Ticker (Timers + Master Gantt Clock)
+  setInterval(() => {
+    const now = Date.now();
+    const dockChips = [];
+    let dirty = false;
+
+    if (state.gantt.running && state.gantt.startedAt) {
+      const el = (now - state.gantt.startedAt) / 1000;
+      if (el >= 1500) {
+        state.gantt.elapsedSec = 1500;
+        state.gantt.running = false;
+        state.gantt.startedAt = null;
+        dirty = true;
+        playChime();
+        vibrate([80, 60, 80]);
+        speakAlert('25-minute breakfast sync complete. Plate and serve!');
+        showToast('25-minute breakfast sync complete!');
+      } else {
+        state.gantt.elapsedSec = el;
+      }
+      updateGanttVisuals();
+    }
+
+    Object.values(state.timers).forEach(t => {
+      if (t.running && t.endAt) {
+        const rem = t.endAt - now;
+        if (rem <= 0) {
+          t.remainingMs = 0; t.running = false; t.endAt = null; t.done = true; dirty = true;
+          playChime();
+          vibrate([70, 50, 70]);
+          speakAlert(`${t.label} complete.`);
+          showToast(`Timer complete: ${t.label}`);
+        } else {
+          t.remainingMs = rem;
+        }
+        renderTimerDOM(t);
+      }
+      if (t.running || t.done) {
+        dockChips.push(`<button type="button" class="dock-chip ${t.done ? 'done' : ''}" data-jump-tid="${t.id}" data-jump-view="${t.view}">${t.short} · ${formatMMSS(t.remainingMs)}</button>`);
+      }
+    });
+
+    if (dirty) saveState();
+
+    const dock = document.getElementById('timer-dock');
+    dock.innerHTML = dockChips.join('');
+    dock.querySelectorAll('[data-jump-tid]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const v = chip.dataset.jumpView, tid = chip.dataset.jumpTid;
+        if (state.view !== v) switchView(v);
+        setTimeout(() => {
+          const el = document.querySelector(`.timer-module[data-tid="${tid}"]`);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 40);
+      });
+    });
+  }, 250);
+
+  // Header & Overlay Controls
+  document.getElementById('mobile-nav').addEventListener('change', (e) => switchView(e.target.value));
+  document.getElementById('cook-mode-btn').addEventListener('click', openCookMode);
+  document.getElementById('cook-close').addEventListener('click', closeCookMode);
+  document.getElementById('cook-prev').addEventListener('click', () => { if (cookStepIndex > 0) { cookStepIndex--; vibrate(10); renderCookOverlay(); } });
+  document.getElementById('cook-next').addEventListener('click', () => {
+    const steps = getCurrentViewSteps();
+    if (cookStepIndex < steps.length - 1) { cookStepIndex++; vibrate(10); renderCookOverlay(); }
+    else closeCookMode();
+  });
+  document.getElementById('cook-verify').addEventListener('click', () => {
+    const steps = getCurrentViewSteps(), item = steps[cookStepIndex];
+    if (!item) return;
+    state.steps[item.sid] = !state.steps[item.sid];
+    vibrate([15, 30, 15]);
+    saveState();
+    if (state.steps[item.sid] && cookStepIndex < steps.length - 1) cookStepIndex++;
+    renderCookOverlay();
+  });
+  document.getElementById('voice-btn').addEventListener('click', toggleVoiceCommands);
+
+  const pop = document.getElementById('settings-popover'), setBtn = document.getElementById('settings-btn');
+  setBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = pop.classList.toggle('open');
+    setBtn.setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (e) => {
+    if (!pop.contains(e.target) && e.target !== setBtn) { pop.classList.remove('open'); setBtn.setAttribute('aria-expanded', 'false'); }
+  });
+
+  document.getElementById('opt-focus').addEventListener('click', () => { state.focusMode = !state.focusMode; saveState(); applyThemeAndChrome(); updateFocusHighlight(true); showToast(state.focusMode ? 'Focus Mode ON.' : 'Focus Mode OFF.'); });
+  document.getElementById('opt-motion').addEventListener('click', () => { state.animations = !state.animations; saveState(); applyThemeAndChrome(); showToast(state.animations ? 'SVG animations ON.' : 'SVG animations paused.'); });
+  document.getElementById('opt-haptics').addEventListener('click', () => { state.haptics = !state.haptics; saveState(); applyThemeAndChrome(); vibrate(15); showToast(state.haptics ? 'Touch haptics ON.' : 'Touch haptics OFF.'); });
+  document.getElementById('opt-audio').addEventListener('click', () => { state.audio = !state.audio; saveState(); applyThemeAndChrome(); showToast(state.audio ? 'Timer audio ON.' : 'Timer audio muted.'); });
+  document.getElementById('opt-theme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); });
+
+  document.getElementById('opt-wake').addEventListener('click', async () => {
+    const st = document.getElementById('st-wake');
+    if (!('wakeLock' in navigator)) return showToast('Wake Lock not supported in this browser.');
+    try {
+      if (wakeLockObj) { await wakeLockObj.release(); wakeLockObj = null; st.textContent = 'OFF'; st.classList.remove('on'); showToast('Wake Lock off.'); }
+      else { wakeLockObj = await navigator.wakeLock.request('screen'); st.textContent = 'ON'; st.classList.add('on'); showToast('Screen will stay awake.'); wakeLockObj.addEventListener('release', () => { wakeLockObj = null; st.textContent = 'OFF'; st.classList.remove('on'); }); }
+    } catch (e) { showToast('Wake Lock unavailable.'); }
+  });
+
+  document.getElementById('opt-share').addEventListener('click', async () => {
+    pop.classList.remove('open');
+    syncUrlHash();
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast('Shareable configuration URL copied to clipboard.');
+    } catch (e) {
+      showToast('URL updated in address bar — copy directly from browser.');
+    }
+  });
+
+  document.getElementById('opt-print').addEventListener('click', () => { pop.classList.remove('open'); window.print(); });
+
+  document.getElementById('opt-reset').addEventListener('click', () => {
+    pop.classList.remove('open');
+    lastUndoSnapshot = JSON.stringify(state);
+    const v = state.view;
+    Object.keys(state.checks).forEach(k => { if (k.startsWith(v + '_')) delete state.checks[k]; });
+    Object.keys(state.steps).forEach(k => { if (k.startsWith(v + '_')) delete state.steps[k]; });
+    Object.keys(state.timers).forEach(k => { if (k.startsWith(v + '_')) delete state.timers[k]; });
+    if (DEFAULT_SELECTIONS[v]) { state.selections[v] = Object.assign({}, DEFAULT_SELECTIONS[v]); state.scales[v] = 1; }
+    if (v === 'hub') state.gantt = { elapsedSec: 0, running: false, startedAt: null };
+    saveState();
+    renderAll();
+    showToast('Current view reset to defaults.', true);
+  });
+
+  document.getElementById('toast-undo').addEventListener('click', () => {
+    if (!lastUndoSnapshot) return;
+    Object.assign(state, JSON.parse(lastUndoSnapshot));
+    lastUndoSnapshot = null;
+    saveState();
+    renderAll();
+    showToast('Reset undone.');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.key === 'Escape' && cookModeOpen) { closeCookMode(); return; }
+    if (e.key === 'g' || e.key === 'G') { cookModeOpen ? closeCookMode() : openCookMode(); return; }
+    if (e.key === 'f' || e.key === 'F') { state.focusMode = !state.focusMode; saveState(); applyThemeAndChrome(); updateFocusHighlight(true); }
+    else if (e.key === 'd' || e.key === 'D') { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); }
+    else if (e.code === 'Space' && !e.target.closest('button')) {
+      e.preventDefault();
+      if (cookModeOpen) {
+        const steps = getCurrentViewSteps();
+        if (steps[cookStepIndex]) { toggleTimer(steps[cookStepIndex].tid); renderCookOverlay(); }
+      } else {
+        const activeCard = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)');
+        if (activeCard) { const tm = activeCard.querySelector('.timer-module[data-tid]'); if (tm) toggleTimer(tm.dataset.tid); }
+      }
+    } else if (e.key === 'Enter' && !e.target.closest('button')) {
+      if (cookModeOpen) { document.getElementById('cook-verify').click(); }
+      else {
+        const activeCard = document.querySelector('.step-card.focus-active') || document.querySelector('.step-card:not(.done)');
+        if (activeCard) { const btn = activeCard.querySelector('.done-btn'); if (btn) btn.click(); }
+      }
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

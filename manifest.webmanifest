@@ -1,0 +1,32 @@
+{
+  "name": "Comfort Kitchen & Waffle Studio",
+  "short_name": "Kitchen Studio",
+  "description": "Interactive Rolodex cookbook, adaptive recipe guide, and personal recipe book manager.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#b45309",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23b45309'/%3E%3Cpath d='M96 42L42 70l54 28 54-28-54-28zM42 122l54 28 54-28M42 96l54 28 54-28' fill='none' stroke='%23ffffff' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Rolodex Hub",
+      "url": "./index.html#hub"
+    },
+    {
+      "name": "Amul Cheese Dip",
+      "url": "./index.html#r1"
+    },
+    {
+      "name": "Crisp Belgian Waffles",
+      "url": "./index.html#g3"
+    }
+  ]
+}

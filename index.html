@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#b45309" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Kitchen Studio" />
+<title>Comfort Kitchen &amp; Waffle Studio — Interactive Rolodex Cookbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="stylesheet" href="src/styles.css" />
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <div class="header-left">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <nav class="tab-bar" id="tab-bar" aria-label="Recipe views"></nav>
+      <select class="mobile-nav-select" id="mobile-nav" aria-label="Switch recipe view"></select>
+    </div>
+
+    <div class="header-center">
+      <div class="progress-compact" title="Current view completion">
+        <div class="progress-track"><div class="progress-fill" id="hdr-prog-fill"></div></div>
+        <span class="progress-num" id="hdr-prog-num">0%</span>
+      </div>
+      <div class="timer-dock-inline" id="timer-dock" aria-live="polite"></div>
+    </div>
+
+    <div class="header-right">
+      <button type="button" class="icon-btn" id="shopping-btn" title="Combined Shopping List">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+        <span class="hide-sm">Shop</span>
+      </button>
+      <button type="button" class="icon-btn" id="manage-btn" title="Add, Edit, Sync or Backup Recipes">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span class="hide-sm">Manage</span>
+      </button>
+      <button type="button" class="icon-btn primary" id="cook-mode-btn" title="Launch Full-Screen Guided Cook Mode (G)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span class="hide-sm">Cook Mode</span>
+      </button>
+      <button type="button" class="icon-btn" id="voice-btn" title="Hands-Free Voice Commands">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        <span class="hide-sm" id="voice-lbl">Voice</span>
+      </button>
+      <button type="button" class="icon-btn" id="settings-btn" aria-haspopup="true" aria-expanded="false" title="Kitchen Controls &amp; Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+
+      <div class="popover" id="settings-popover" role="menu">
+        <button type="button" class="pop-item" id="opt-focus">
+          <span class="pop-item-left">Focus Mode (F)</span>
+          <span class="pop-status" id="st-focus">OFF</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-motion">
+          <span class="pop-item-left">SVG Animations</span>
+          <span class="pop-status on" id="st-motion">ON</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-haptics">
+          <span class="pop-item-left">Touch Haptics</span>
+          <span class="pop-status on" id="st-haptics">ON</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-wake">
+          <span class="pop-item-left">Screen Wake Lock</span>
+          <span class="pop-status" id="st-wake">OFF</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-audio">
+          <span class="pop-item-left">Chime &amp; Voice</span>
+          <span class="pop-status on" id="st-audio">ON</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-theme">
+          <span class="pop-item-left">Dark Theme (D)</span>
+          <span class="pop-status" id="st-theme">OFF</span>
+        </button>
+        <div class="pop-divider"></div>
+        <button type="button" class="pop-item" id="opt-share">
+          <span class="pop-item-left">Copy Shareable Link</span>
+          <span class="pop-status">URL</span>
+        </button>
+        <button type="button" class="pop-item" id="opt-print">
+          <span class="pop-item-left">Print Kitchen Card</span>
+          <span class="pop-status">A4</span>
+        </button>
+        <div class="pop-divider"></div>
+        <button type="button" class="pop-item danger" id="opt-reset">
+          <span class="pop-item-left">Reset Current View</span>
+          <span class="pop-status">Undoable</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="workspace" id="app-root"></main>
+
+<!-- Full-Screen Guided Cook Mode Overlay -->
+<div class="cook-overlay" id="cook-overlay" role="dialog" aria-modal="true" aria-label="Guided Cook Mode">
+  <div class="cook-top">
+    <span class="cook-step-counter" id="cook-counter">STEP 1 OF 6</span>
+    <div class="cook-prog-bar"><div class="cook-prog-fill" id="cook-prog-fill"></div></div>
+    <button type="button" class="icon-btn" id="cook-close">Exit (Esc)</button>
+  </div>
+  <div class="cook-body">
+    <div class="cook-stage" id="cook-stage"></div>
+  </div>
+  <div class="cook-bottom">
+    <button type="button" class="cook-big-btn" id="cook-prev">← Previous</button>
+    <button type="button" class="cook-big-btn ok" id="cook-verify">Mark Step Verified</button>
+    <button type="button" class="cook-big-btn primary" id="cook-next">Next Step →</button>
+  </div>
+</div>
+
+<!-- Recipe Manager & Cloud Sync Modal -->
+<div class="modal-backdrop" id="manager-modal" role="dialog" aria-modal="true" aria-label="Recipe Manager">
+  <div class="modal-box">
+    <div class="panel-head" style="margin-bottom:0.2rem;">
+      <h2>Recipe Book Manager &amp; Sync</h2>
+      <button type="button" class="icon-btn" id="mgr-close">Close</button>
+    </div>
+    <p style="font-size:0.82rem; color:var(--text-secondary);">Add or edit recipes, export/import JSON backups, or sync across your phone and laptop using a private GitHub Gist.</p>
+
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap; padding:0.6rem; background:var(--surface-subtle); border-radius:8px; border:1px solid var(--border);">
+      <button type="button" class="icon-btn" id="mgr-export">Export Backup (.json)</button>
+      <label class="icon-btn" style="cursor:pointer;">
+        Import Backup (.json)
+        <input type="file" id="mgr-import" accept=".json,application/json" style="display:none;" />
+      </label>
+    </div>
+
+    <details class="sync-details">
+      <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--accent);">Phone ↔ Laptop Sync (GitHub Gist)</summary>
+      <div style="margin-top:0.6rem; display:flex; flex-direction:column; gap:0.55rem;">
+        <div class="form-2col">
+          <div class="form-row">
+            <label for="gist-id">Gist ID (leave blank to auto-create on Push)</label>
+            <input id="gist-id" class="form-input" placeholder="e.g. a1b2c3d4e5f6..." />
+          </div>
+          <div class="form-row">
+            <label for="gist-token">GitHub Token (gist scope, stored locally)</label>
+            <input id="gist-token" type="password" class="form-input" placeholder="ghp_..." />
+          </div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="button" class="icon-btn primary" id="gist-push">Push to Cloud</button>
+          <button type="button" class="icon-btn" id="gist-pull">Pull from Cloud</button>
+        </div>
+      </div>
+    </details>
+
+    <div class="form-2col">
+      <div class="form-row">
+        <label for="mgr-title">Recipe Title</label>
+        <input id="mgr-title" class="form-input" placeholder="e.g. Garlic Butter Paneer Toast" />
+      </div>
+      <div class="form-row">
+        <label for="mgr-kicker">Category / Tag</label>
+        <input id="mgr-kicker" class="form-input" placeholder="e.g. Quick Snack · 10m" />
+      </div>
+    </div>
+    <div class="form-2col">
+      <div class="form-row">
+        <label for="mgr-yield">Yield / Servings</label>
+        <input id="mgr-yield" class="form-input" placeholder="e.g. 2 servings" />
+      </div>
+      <div class="form-row">
+        <label for="mgr-accent">Accent Color</label>
+        <select id="mgr-accent" class="form-input">
+          <option value="#b45309">Amber Gold</option>
+          <option value="#be123c">Crimson Tomato</option>
+          <option value="#15803d">Herb Green</option>
+          <option value="#1d4ed8">Cobalt Blue</option>
+          <option value="#7c3aed">Plum Violet</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="mgr-sub">Short Description</label>
+      <input id="mgr-sub" class="form-input" placeholder="One-line summary of the dish and key technique." />
+    </div>
+    <div class="form-row">
+      <label for="mgr-ings">Ingredients (one per line: Quantity | Item)</label>
+      <textarea id="mgr-ings" class="form-textarea" placeholder="2 cubes | Amul processed cheese, grated&#10;1/4 cup | Milk&#10;2 cloves | Garlic, minced"></textarea>
+    </div>
+    <div class="form-row">
+      <label for="mgr-prep">Prep Steps (one per line: Title | Seconds | Instruction)</label>
+      <textarea id="mgr-prep" class="form-textarea" placeholder="Grate Cheese &amp; Mince Garlic | 120 | Finely grate cheese and mince garlic into a paste."></textarea>
+    </div>
+    <div class="form-row">
+      <label for="mgr-cook">Cook Steps (one per line: Title | Seconds | Instruction)</label>
+      <textarea id="mgr-cook" class="form-textarea" placeholder="Melt Gently | 180 | Stir over lowest heat until smooth and glossy."></textarea>
+    </div>
+    <div class="form-row">
+      <label for="mgr-tip">Chef's Note</label>
+      <input id="mgr-tip" class="form-input" placeholder="Key rule to avoid burning or curdling." />
+    </div>
+    <div style="display:flex; justify-content:flex-end; gap:0.5rem; margin-top:0.3rem;">
+      <button type="button" class="icon-btn primary" id="mgr-save">+ Add Recipe to Studio</button>
+    </div>
+  </div>
+</div>
+
+<!-- Combined Shopping List Modal -->
+<div class="modal-backdrop" id="shopping-modal" role="dialog" aria-modal="true" aria-label="Combined Shopping List">
+  <div class="modal-box">
+    <div class="panel-head" style="margin-bottom:0.2rem;">
+      <h2>Combined Shopping List</h2>
+      <button type="button" class="icon-btn" id="shop-close">Close</button>
+    </div>
+    <p style="font-size:0.82rem; color:var(--text-secondary);">Select the recipes you plan to cook—ingredients are grouped and ready to check off or copy.</p>
+    <div id="shop-recipe-picks" style="display:flex; flex-wrap:wrap; gap:0.4rem;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; padding-top:0.3rem; border-top:1px solid var(--border);">
+      <span id="shop-count" class="panel-tag">0 items</span>
+      <button type="button" class="icon-btn primary" id="shop-copy">Copy List to Clipboard</button>
+    </div>
+    <ul class="checklist" id="shop-list" style="max-height:46vh; overflow-y:auto;"></ul>
+  </div>
+</div>
+
+<!-- Floating Mobile Active Timer Pill -->
+<div class="mobile-timer-bar" id="mobile-timer-bar" aria-live="polite"></div>
+
+<!-- Mobile Bottom Navigation Bar -->
+<nav class="mobile-bottom-bar" id="mobile-bottom-bar" aria-label="Mobile quick actions">
+  <button type="button" class="mob-bar-btn" id="mob-hub">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+    <span>Rolodex</span>
+  </button>
+  <button type="button" class="mob-bar-btn" id="mob-cook">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    <span>Cook</span>
+  </button>
+  <button type="button" class="mob-bar-btn" id="mob-shop">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+    <span>Shop</span>
+  </button>
+  <button type="button" class="mob-bar-btn" id="mob-manage">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    <span>Manage</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button type="button" class="toast-undo" id="toast-undo" style="display:none;">Undo</button>
+</div>
+
+<script defer src="src/recipes.js"></script>
+<script defer src="src/app.js"></script>
+</body>
+</html>
