@@ -1333,13 +1333,52 @@ body.focus-mode .step-card.focus-active { opacity: 1; box-shadow: 0 0 0 2px var(
   width: 100%; padding: 0.55rem 0.75rem; border-radius: 9px; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between; font-size: 0.84rem; text-align: left;
 }
-.cmd-item:hover { background: var(--surface-subtle); border-color: var(--border); }
+.cmd-item:hover, .cmd-item.selected { background: var(--surface-subtle); border-color: var(--accent); }
+
+@keyframes sheetSlideUp {
+  0% { transform: translateY(32px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@media (max-width: 600px) {
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal-box {
+    border-radius: 20px 20px 0 0;
+    max-height: 88vh;
+    animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+.step-card.ing-highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-muted), var(--shadow-md);
+}
+
+.cook-active-timers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: center;
+  padding: 0.45rem 1rem 0;
+}
+
+.shop-group-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  padding: 0.55rem 0.4rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-top: 0.25rem;
+}
 
 @media print {
   .app-header, .app-sidebar, .config-bar, .timer-module, .toast, .rail-controls, .cook-overlay, .modal-backdrop, .mobile-bottom-bar, .mobile-timer-bar { display: none !important; }
-  .workspace { margin-left: 0; max-width: 100%; }
+  .workspace { margin-left: 0; max-width: 100%; padding: 0; }
   body { padding-top: 0; background: #fff; color: #000; }
-  .split-layout { grid-template-columns: 240px 1fr; gap: 1rem; }
+  .editorial-hero { background: #111827 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .split-layout { grid-template-columns: 230px 1fr; gap: 1rem; }
   .sticky-rail { position: static; max-height: none; }
-  .panel, .editorial-hero, .step-card { box-shadow: none; break-inside: avoid; border-color: #ccc; }
+  .panel, .editorial-hero, .step-card { box-shadow: none; break-inside: avoid; border-color: #d1d5db; }
 }

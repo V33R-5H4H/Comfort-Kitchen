@@ -173,6 +173,42 @@
   if (!Array.isArray(state.shopPicks)) state.shopPicks = ['r1', 'r3'];
   if (!state.shopChecked) state.shopChecked = {};
 
+  function categorizeIngredient(text) {
+    const t = text.toLowerCase();
+    if (/cheese|butter|milk|cream|ghee|buttermilk|mozzarella|cheddar/.test(t)) return 'Dairy & Cheese';
+    if (/onion|garlic|chili|chilli|jalape|capsicum|pepper|apple|pear|banana|watermelon|cucumber|lime|lemon|mosambi|orange|cranberr|mint|basil|coriander|ginger|potato/.test(t)) return 'Produce & Herbs';
+    if (/flour|maida|cornstarch|sugar|salt|oregano|paprika|cinnamon|cardamom|vanilla|pasta|sauce|oil|mayo|mix|bread|ice/.test(t)) return 'Pantry & Bakery';
+    return 'Other';
+  }
+
+  function buildConsolidatedShopItems() {
+    const map = new Map();
+    state.shopPicks.forEach(vid => {
+      const r = getRecipe(vid);
+      if (!r) return;
+      const sc = state.scales[vid] || 1;
+      r.ingredients.forEach(i => {
+        const normName = i.text.replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+        const qty = formatQty(i, sc);
+        const key = `${normName}`;
+        if (map.has(key)) {
+          const existing = map.get(key);
+          existing.qtys.push(qty);
+          if (!existing.froms.includes(r.title)) existing.froms.push(r.title);
+        } else {
+          map.set(key, {
+            key: 'shop_' + normName.replace(/[^a-z0-9]/g, '_'),
+            text: i.text,
+            qtys: [qty],
+            froms: [r.title],
+            aisle: categorizeIngredient(i.text)
+          });
+        }
+      });
+    });
+    return Array.from(map.values());
+  }
+
   function renderShoppingModal() {
     const allRecs = [
       ...BUILTIN_VIEWS.filter(v => v.id !== 'hub' && v.id !== 'ref'),
@@ -180,25 +216,26 @@
     ];
     document.getElementById('shop-recipe-picks').innerHTML = allRecs.map(v => {
       const on = state.shopPicks.includes(v.id);
-      return `<button type="button" class="seg-btn ${on ? 'active' : ''}" data-shop-pick="${v.id}">${v.label}</button>`;
+      return `<button type="button" class="seg-btn ${on ? 'active' : ''}" data-shop-pick="${v.id}">${escapeHtml(v.label)}</button>`;
     }).join('');
 
-    const items = [];
-    state.shopPicks.forEach(vid => {
-      const r = getRecipe(vid);
-      if (!r) return;
-      const sc = state.scales[vid] || 1;
-      r.ingredients.forEach(i => {
-        items.push({ key: `${vid}_${i.id}`, qty: formatQty(i, sc), text: i.text, from: r.title });
+    const items = buildConsolidatedShopItems();
+    const aisles = ['Dairy & Cheese', 'Produce & Herbs', 'Pantry & Bakery', 'Other'];
+    const listHtml = [];
+    aisles.forEach(aisle => {
+      const group = items.filter(it => it.aisle === aisle);
+      if (!group.length) return;
+      listHtml.push(`<li class="shop-group-label" style="cursor:default;">${aisle} (${group.length})</li>`);
+      group.forEach(it => {
+        const ck = !!state.shopChecked[it.key];
+        const qtyStr = it.qtys.join(' + ');
+        listHtml.push(`<li class="${ck ? 'checked' : ''}" data-shop-chk="${it.key}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${escapeHtml(qtyStr)}</span>${escapeHtml(it.text)} <span style="font-size:0.74rem;color:var(--text-secondary);">(${escapeHtml(it.froms.join(', '))})</span></span></li>`);
       });
     });
 
-    document.getElementById('shop-count').textContent = `${items.length} item${items.length === 1 ? '' : 's'}`;
+    document.getElementById('shop-count').textContent = `${items.length} unique item${items.length === 1 ? '' : 's'}`;
     document.getElementById('shop-list').innerHTML = items.length
-      ? items.map(it => {
-          const ck = !!state.shopChecked[it.key];
-          return `<li class="${ck ? 'checked' : ''}" data-shop-chk="${it.key}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${it.qty}</span>${it.text} <span style="font-size:0.74rem;color:var(--text-secondary);">(${it.from})</span></span></li>`;
-        }).join('')
+      ? listHtml.join('')
       : '<li style="color:var(--text-secondary);">Select at least one recipe above to build your shopping list.</li>';
 
     document.querySelectorAll('[data-shop-pick]').forEach(b => b.addEventListener('click', () => {
@@ -222,20 +259,45 @@
   document.getElementById('shop-close').addEventListener('click', () => shopModal.classList.remove('open'));
   shopModal.addEventListener('click', (e) => { if (e.target === shopModal) shopModal.classList.remove('open'); });
   document.getElementById('shop-copy').addEventListener('click', async () => {
+    const items = buildConsolidatedShopItems();
+    if (!items.length) return showToast('Select at least one recipe first.');
+    const aisles = ['Dairy & Cheese', 'Produce & Herbs', 'Pantry & Bakery', 'Other'];
     const lines = [];
-    state.shopPicks.forEach(vid => {
-      const r = getRecipe(vid);
-      if (!r) return;
-      const sc = state.scales[vid] || 1;
-      lines.push(`\n*${r.title} (${sc}x)*`);
-      r.ingredients.forEach(i => lines.push(`- [ ] ${formatQty(i, sc)} ${i.text}`));
+    aisles.forEach(aisle => {
+      const group = items.filter(it => it.aisle === aisle);
+      if (!group.length) return;
+      lines.push(`\n*${aisle}*`);
+      group.forEach(it => lines.push(`- [ ] ${it.qtys.join(' + ')} ${it.text}`));
     });
-    if (!lines.length) return showToast('Select at least one recipe first.');
-    try { await navigator.clipboard.writeText(lines.join('\n').trim()); showToast('Shopping list copied!'); }
+    try { await navigator.clipboard.writeText(lines.join('\n').trim()); showToast('Consolidated shopping list copied!'); }
     catch (e) { showToast('Clipboard unavailable.'); }
   });
 
-  // Mobile Bottom Bar & Cook Mode Swipe
+  // Mobile Bottom Bar & Ingredients Quick-Peek Modal
+  const ingPeekModal = document.getElementById('ing-peek-modal');
+  function openIngPeek() {
+    const r = getRecipe(state.view);
+    if (!r) return;
+    const sc = state.scales[state.view] || 1;
+    document.getElementById('ing-peek-title').textContent = `${r.title} · Ingredients (${sc}×)`;
+    const listEl = document.getElementById('ing-peek-list');
+    listEl.innerHTML = r.ingredients.map(i => {
+      const cid = `${state.view}_ing_${i.id}`, ck = !!state.checks[cid];
+      return `<li class="${ck ? 'checked' : ''}" data-peek-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span class="chk-txt"><span class="qty">${formatQty(i, sc)}</span>${escapeHtml(i.text)}</span></li>`;
+    }).join('');
+    listEl.querySelectorAll('[data-peek-chk]').forEach(li => {
+      const id = li.dataset.peekChk, cb = li.querySelector('input');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('checked', cb.checked);
+        state.checks[id] = cb.checked; vibrate(8); saveState(); renderAll();
+      });
+    });
+    ingPeekModal.classList.add('open');
+  }
+  document.getElementById('ing-peek-close').addEventListener('click', () => ingPeekModal.classList.remove('open'));
+  ingPeekModal.addEventListener('click', (e) => { if (e.target === ingPeekModal) ingPeekModal.classList.remove('open'); });
+  document.getElementById('mob-ings').addEventListener('click', openIngPeek);
   document.getElementById('mob-hub').addEventListener('click', () => switchView('hub'));
   document.getElementById('mob-cook').addEventListener('click', openCookMode);
   document.getElementById('mob-shop').addEventListener('click', () => { renderShoppingModal(); shopModal.classList.add('open'); });
@@ -372,7 +434,13 @@
           return `<li class="${ck ? 'checked' : ''}" data-cook-chk="${cid}"><input type="checkbox" ${ck ? 'checked' : ''}><span>${c}</span></li>`;
         }).join('')}</ul>` : '';
 
+    const runningList = Object.values(state.timers).filter(x => (x.running || x.done) && x.id !== tid);
+    const otherTimersHtml = runningList.length
+      ? `<div class="cook-active-timers" id="cook-other-timers">${runningList.map(x => `<span class="dock-chip ${x.done ? 'done' : ''}">${x.short} · ${formatMMSS(x.remainingMs)}</span>`).join('')}</div>`
+      : '<div class="cook-active-timers" id="cook-other-timers" style="display:none;"></div>';
+
     document.getElementById('cook-stage').innerHTML = `
+      ${otherTimersHtml}
       <div class="cook-stage-top"><h2>${step.title}</h2><span class="step-setting">${step.setting}</span></div>
       <p class="cook-desc">${step.desc}</p>${aidHtml}${subHtml}
       <div class="verify-line"><strong>Verify:</strong> <span>${step.verify}</span></div>
@@ -445,6 +513,8 @@
       sidebar.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
     }
     document.getElementById('mobile-nav').innerHTML = views.map(v => `<option value="${v.id}" ${state.view === v.id ? 'selected' : ''}>${v.label}</option>`).join('');
+    const mobIngsBtn = document.getElementById('mob-ings');
+    if (mobIngsBtn) mobIngsBtn.style.display = (state.view !== 'hub' && state.view !== 'ref') ? 'flex' : 'none';
   }
 
   function switchView(viewId) {
@@ -1215,6 +1285,18 @@
         li.classList.toggle('checked', cb.checked);
         state.checks[id] = cb.checked; vibrate(8); saveState(); updateHeaderProgress();
       });
+      if (id.includes('_ing_')) {
+        const keywords = li.textContent.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !['tbsp','cups','cup','fresh','finely','grated','chopped','diced','melted','warm','room','temp','extra','salt','water'].includes(w));
+        li.addEventListener('mouseenter', () => {
+          document.querySelectorAll('.step-card').forEach(card => {
+            const txt = card.textContent.toLowerCase();
+            if (keywords.some(k => txt.includes(k))) card.classList.add('ing-highlight');
+          });
+        });
+        li.addEventListener('mouseleave', () => {
+          document.querySelectorAll('.step-card.ing-highlight').forEach(card => card.classList.remove('ing-highlight'));
+        });
+      }
     });
 
     root.querySelectorAll('.done-btn[data-sid]').forEach(btn => {
@@ -1259,6 +1341,16 @@
     });
     if (dirty) saveState();
     const chipsHtml = dockChips.join('');
+    if (cookModeOpen) {
+      const steps = getCurrentViewSteps();
+      const cur = steps[cookStepIndex];
+      const otherEl = document.getElementById('cook-other-timers');
+      if (otherEl && cur) {
+        const others = Object.values(state.timers).filter(x => (x.running || x.done) && x.id !== cur.tid);
+        otherEl.style.display = others.length ? 'flex' : 'none';
+        otherEl.innerHTML = others.map(x => `<span class="dock-chip ${x.done ? 'done' : ''}">${x.short} · ${formatMMSS(x.remainingMs)}</span>`).join('');
+      }
+    }
     if (chipsHtml !== lastDockHtml) {
       lastDockHtml = chipsHtml;
       const dock = document.getElementById('timer-dock');
@@ -1444,26 +1536,30 @@
   const cmdModal = document.getElementById('cmd-modal');
   const cmdInput = document.getElementById('cmd-input');
   const cmdList = document.getElementById('cmd-list');
+  let cmdItems = [], cmdSelIdx = 0;
 
   function renderCmdList(query) {
     const q = (query || '').toLowerCase().trim();
-    const items = [
+    cmdItems = [
       ...getAllViews().map(v => ({ label: v.label, tag: v.id === 'hub' ? 'Home' : (v.id === 'ref' ? 'Guide' : 'Recipe'), act: () => switchView(v.id) })),
       { label: 'Launch Full-Screen Cook Mode', tag: 'G', act: openCookMode },
       { label: 'Open Combined Shopping List', tag: 'Shop', act: () => { renderShoppingModal(); shopModal.classList.add('open'); } },
       { label: 'Add / Manage Custom Recipes', tag: 'Manage', act: () => openManagerModal(null) },
-      { label: 'Toggle Obsidian / Light Theme', tag: 'D', act: () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); } }
+      { label: 'Toggle Light / Dark Theme', tag: 'D', act: () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyThemeAndChrome(); } }
     ].filter(it => !q || it.label.toLowerCase().includes(q) || it.tag.toLowerCase().includes(q));
 
-    cmdList.innerHTML = items.map((it, i) => `
-      <button type="button" class="cmd-item" data-cmd-idx="${i}">
+    if (cmdSelIdx >= cmdItems.length) cmdSelIdx = 0;
+    if (cmdSelIdx < 0) cmdSelIdx = Math.max(0, cmdItems.length - 1);
+
+    cmdList.innerHTML = cmdItems.map((it, i) => `
+      <button type="button" class="cmd-item ${i === cmdSelIdx ? 'selected' : ''}" data-cmd-idx="${i}">
         <span>${escapeHtml(it.label)}</span>
         <span class="panel-tag">${it.tag}</span>
       </button>
     `).join('') || '<div style="padding:0.75rem;color:var(--text-secondary);font-size:0.84rem;">No matching commands.</div>';
 
     cmdList.querySelectorAll('[data-cmd-idx]').forEach(b => b.addEventListener('click', () => {
-      const item = items[parseInt(b.dataset.cmdIdx, 10)];
+      const item = cmdItems[parseInt(b.dataset.cmdIdx, 10)];
       cmdModal.classList.remove('open');
       if (item) item.act();
     }));
@@ -1471,13 +1567,25 @@
 
   function openCmdPalette() {
     cmdInput.value = '';
+    cmdSelIdx = 0;
     renderCmdList('');
     cmdModal.classList.add('open');
     setTimeout(() => cmdInput.focus(), 20);
   }
 
   document.getElementById('cmd-trigger').addEventListener('click', openCmdPalette);
-  cmdInput.addEventListener('input', (e) => renderCmdList(e.target.value));
+  cmdInput.addEventListener('input', (e) => { cmdSelIdx = 0; renderCmdList(e.target.value); });
+  cmdInput.addEventListener('keydown', (e) => {
+    if (!cmdItems.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); cmdSelIdx = (cmdSelIdx + 1) % cmdItems.length; renderCmdList(cmdInput.value); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); cmdSelIdx = (cmdSelIdx - 1 + cmdItems.length) % cmdItems.length; renderCmdList(cmdInput.value); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = cmdItems[cmdSelIdx];
+      cmdModal.classList.remove('open');
+      if (chosen) chosen.act();
+    }
+  });
   cmdModal.addEventListener('click', (e) => { if (e.target === cmdModal) cmdModal.classList.remove('open'); });
 
   document.addEventListener('keydown', (e) => {
@@ -1488,6 +1596,7 @@
     }
     if (e.key === 'Escape') {
       if (cmdModal.classList.contains('open')) { cmdModal.classList.remove('open'); return; }
+      if (ingPeekModal.classList.contains('open')) { ingPeekModal.classList.remove('open'); return; }
       if (cookModeOpen) return closeCookMode();
       if (mgrModal.classList.contains('open')) { mgrModal.classList.remove('open'); return; }
       if (shopModal.classList.contains('open')) { shopModal.classList.remove('open'); return; }
