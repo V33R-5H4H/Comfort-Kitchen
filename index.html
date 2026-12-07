@@ -228,7 +228,11 @@
     <div id="shop-recipe-picks" style="display:flex; flex-wrap:wrap; gap:0.4rem;"></div>
     <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap; padding-top:0.3rem; border-top:1px solid var(--border);">
       <span id="shop-count" class="panel-tag">0 items</span>
-      <button type="button" class="icon-btn primary" id="shop-copy">Copy List to Clipboard</button>
+      <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+        <button type="button" class="icon-btn" id="shop-all">All</button>
+        <button type="button" class="icon-btn" id="shop-clear-chk">Uncheck</button>
+        <button type="button" class="icon-btn primary" id="shop-copy">Copy List</button>
+      </div>
     </div>
     <ul class="checklist" id="shop-list" style="max-height:46vh; overflow-y:auto;"></ul>
   </div>

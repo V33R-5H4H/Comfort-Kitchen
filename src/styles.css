@@ -542,12 +542,23 @@ body.sidebar-collapsed .workspace { margin-left: 68px; max-width: calc(100% - 68
 .bento-tile-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
 .bento-arrow { font-size: 0.95rem; color: var(--text-secondary); }
 .bento-metric { font-family: var(--font-mono); font-size: 1.85rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; color: var(--text); }
+.bento-metric.sm { font-size: 1.35rem; }
+.bento-unit { font-size: 0.78rem; font-weight: 500; color: var(--text-secondary); }
 .bento-sub { font-size: 0.77rem; color: var(--text-secondary); }
 .bento-bar { height: 4px; width: 100%; background: var(--surface-subtle); border-radius: 999px; overflow: hidden; }
 .bento-bar-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.35s ease; }
 .bento-bar-fill.dark { background: var(--text); }
+.bento-bars { display: flex; align-items: flex-end; gap: 5px; height: 26px; padding-top: 2px; }
+.b-bar { flex: 1; border-radius: 3px; background: var(--text); opacity: 0.85; min-height: 6px; }
+.b-bar.hi { background: var(--accent); opacity: 1; }
+.bento-gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; align-items: end; }
+.bento-gauge-item { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.bento-gauge-lbl { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+.bento-scale-meta { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.64rem; color: var(--text-secondary); margin-bottom: -0.35rem; }
+.bento-split-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; }
 .bento-arc-wrap { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
 .bento-arc-num { font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700; margin-top: -1.1rem; }
+.bento-arc-num.sm { font-size: 0.96rem; margin-top: -1.05rem; }
 
 /* ---------------------------------------------------------
    RECIPE WORKSPACE, CONFIGURATOR & STEP CARDS

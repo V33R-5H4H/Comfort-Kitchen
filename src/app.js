@@ -168,7 +168,11 @@
     });
     vibrate(15);
     saveState();
-    // Combined Shopping List Modal
+    renderAll();
+    showToast(refreshed.length ? `Swapped to ${labelText} · ${refreshed.length} step(s) refreshed.` : `Adapted: ${labelText}`);
+  }
+
+  // Combined Shopping List Modal
   const shopModal = document.getElementById('shopping-modal');
   if (!Array.isArray(state.shopPicks)) state.shopPicks = ['r1', 'r3'];
   if (!state.shopChecked) state.shopChecked = {};
@@ -258,6 +262,19 @@
   document.getElementById('shopping-btn').addEventListener('click', () => { renderShoppingModal(); shopModal.classList.add('open'); });
   document.getElementById('shop-close').addEventListener('click', () => shopModal.classList.remove('open'));
   shopModal.addEventListener('click', (e) => { if (e.target === shopModal) shopModal.classList.remove('open'); });
+  document.getElementById('shop-all').addEventListener('click', () => {
+    const allRecs = [
+      ...BUILTIN_VIEWS.filter(v => v.id !== 'hub' && v.id !== 'ref').map(v => v.id),
+      ...state.customRecipes.map(cr => cr.id)
+    ];
+    state.shopPicks = state.shopPicks.length === allRecs.length ? [] : allRecs;
+    saveState(); renderShoppingModal();
+  });
+  document.getElementById('shop-clear-chk').addEventListener('click', () => {
+    state.shopChecked = {};
+    saveState(); renderShoppingModal();
+    showToast('Shopping checkboxes cleared.');
+  });
   document.getElementById('shop-copy').addEventListener('click', async () => {
     const items = buildConsolidatedShopItems();
     if (!items.length) return showToast('Select at least one recipe first.');
@@ -334,9 +351,6 @@
   }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('./sw.js').catch(function() {});
-  }
-  renderAll();
-    showToast(refreshed.length ? `Swapped to ${labelText} · ${refreshed.length} step(s) refreshed.` : `Adapted: ${labelText}`);
   }
 
   // ---------------------------------------------------------
@@ -743,7 +757,12 @@
     const activeTimersCount = Object.values(state.timers).filter(t => t.running).length;
     const allIds = [...Object.keys(RECIPE_META), ...state.customRecipes.map(c => c.id)];
     const avgPct = Math.round(allIds.reduce((a, id) => a + calcRecipeProgress(id).pct, 0) / Math.max(1, allIds.length));
-    const arcLen = Math.round((avgPct / 100) * 110);
+    const savoryIds = ['r1', 'r2', 'r3', 'r4'];
+    const waffleIds = ['g1', 'g2', 'g3', 'g4'];
+    const savoryAvg = Math.round(savoryIds.reduce((a, id) => a + calcRecipeProgress(id).pct, 0) / savoryIds.length);
+    const waffleAvg = Math.round(waffleIds.reduce((a, id) => a + calcRecipeProgress(id).pct, 0) / waffleIds.length);
+    const savArc = Math.round((savoryAvg / 100) * 94);
+    const wafArc = Math.round((waffleAvg / 100) * 94);
 
     return `
       <section class="solaris-stage">
@@ -790,33 +809,60 @@
           <div class="bento-tile-head"><span>${resumeRec ? 'Resume Cooking' : 'Quick Start · Dip'}</span><span class="bento-arrow">↗</span></div>
           <div class="bento-metric">${resumeRec ? resumeProg.pct + '%' : '04m'}</div>
           <div class="bento-sub">${resumeRec ? resumeRec.title : 'Spicy Garlic Amul Cheese Dip'}</div>
-          <div class="bento-bar"><div class="bento-bar-fill" style="width:${resumeRec ? resumeProg.pct : 65}%"></div></div>
+          <div class="bento-bars" aria-hidden="true">
+            <span class="b-bar" style="height:42%"></span>
+            <span class="b-bar hi" style="height:82%"></span>
+            <span class="b-bar" style="height:56%"></span>
+            <span class="b-bar hi" style="height:95%"></span>
+            <span class="b-bar" style="height:64%"></span>
+            <span class="b-bar" style="height:38%"></span>
+            <span class="b-bar hi" style="height:74%"></span>
+          </div>
         </button>
 
         <button type="button" class="bento-tile" data-open-view="ref">
-          <div class="bento-tile-head"><span>Cookbook Progress</span><span class="bento-arrow">↗</span></div>
-          <div class="bento-arc-wrap">
-            <svg viewBox="0 0 100 56" width="104" height="56" fill="none">
-              <path d="M 12 48 A 38 38 0 0 1 88 48" stroke="#e5e7eb" stroke-width="6" stroke-linecap="round"/>
-              <path d="M 12 48 A 38 38 0 0 1 88 48" stroke="#ea580c" stroke-width="6" stroke-linecap="round" stroke-dasharray="${arcLen} 120"/>
-            </svg>
-            <div class="bento-arc-num">${avgPct}%</div>
+          <div class="bento-tile-head"><span>Studio Mastery</span><span class="bento-arrow">↗</span></div>
+          <div class="bento-gauges">
+            <div class="bento-gauge-item">
+              <div class="bento-arc-wrap">
+                <svg viewBox="0 0 80 46" width="84" height="48" fill="none">
+                  <path d="M 10 40 A 30 30 0 0 1 70 40" stroke="var(--border)" stroke-width="5.5" stroke-linecap="round"/>
+                  <path d="M 10 40 A 30 30 0 0 1 70 40" stroke="var(--text)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${savArc} 100"/>
+                </svg>
+                <div class="bento-arc-num sm">${savoryAvg}</div>
+              </div>
+              <span class="bento-gauge-lbl">Savory %</span>
+            </div>
+            <div class="bento-gauge-item">
+              <div class="bento-arc-wrap">
+                <svg viewBox="0 0 80 46" width="84" height="48" fill="none">
+                  <path d="M 10 40 A 30 30 0 0 1 70 40" stroke="var(--border)" stroke-width="5.5" stroke-linecap="round"/>
+                  <path d="M 10 40 A 30 30 0 0 1 70 40" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${wafArc} 100"/>
+                </svg>
+                <div class="bento-arc-num sm">${waffleAvg}</div>
+              </div>
+              <span class="bento-gauge-lbl">Waffle %</span>
+            </div>
           </div>
           <div class="bento-sub" style="text-align:center;">Technique Guide &amp; Fixes</div>
         </button>
 
         <button type="button" class="bento-tile" data-combo="r1,r3">
           <div class="bento-tile-head"><span>Snack Night Combo</span><span class="bento-arrow">↗</span></div>
-          <div class="bento-metric">2</div>
+          <div class="bento-metric">2 <span class="bento-unit">dishes</span></div>
           <div class="bento-sub">Cheese Dip + Veggie Toast · Shared Amul Block</div>
-          <div class="bento-bar"><div class="bento-bar-fill dark" style="width:72%"></div></div>
+          <div class="bento-scale-meta"><span>0</span><span>50</span><span>100</span></div>
+          <div class="bento-bar"><div class="bento-bar-fill" style="width:72%"></div></div>
         </button>
 
         <button type="button" class="bento-tile" data-combo="g1,g2,g3,g4">
           <div class="bento-tile-head"><span>Waffle Breakfast Set</span><span class="bento-arrow">↗</span></div>
-          <div class="bento-metric">25m</div>
+          <div class="bento-split-kpis">
+            <div><div class="bento-metric sm">4</div><div class="bento-gauge-lbl">Recipes</div></div>
+            <div><div class="bento-metric sm">25m</div><div class="bento-gauge-lbl">Total Time</div></div>
+          </div>
           <div class="bento-sub">Compote, Apple Glaze, Waffles &amp; Cooler</div>
-          <div class="bento-bar"><div class="bento-bar-fill" style="width:100%"></div></div>
+          <div class="bento-bar"><div class="bento-bar-fill dark" style="width:100%"></div></div>
         </button>
       </section>
     `;
@@ -1600,6 +1646,7 @@
       if (cookModeOpen) return closeCookMode();
       if (mgrModal.classList.contains('open')) { mgrModal.classList.remove('open'); return; }
       if (shopModal.classList.contains('open')) { shopModal.classList.remove('open'); return; }
+      if (pop && pop.classList.contains('open')) { pop.classList.remove('open'); setBtn.setAttribute('aria-expanded', 'false'); return; }
     }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
     if (e.key === '/') { e.preventDefault(); openCmdPalette(); return; }
