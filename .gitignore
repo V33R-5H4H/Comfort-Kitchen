@@ -4,3 +4,4 @@ Thumbs.db
 *.tmp
 *.pdf
 node_modules/
+references/*

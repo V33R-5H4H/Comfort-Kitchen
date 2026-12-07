@@ -1,7 +1,12 @@
 (function() {
-  const { AIDS, BUILTIN_VIEWS, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, buildBuiltinRecipe, buildCustomRecipe } = window.KITCHEN_DATA;
+  const { AIDS, BUILTIN_VIEWS, RECIPE_META, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, buildBuiltinRecipe, buildCustomRecipe } = window.KITCHEN_DATA;
   const STORAGE_KEY = 'comfort_kitchen_v1_state';
   const CIRCUMFERENCE = 2 * Math.PI * 29;
+  let lastDockHtml = null;
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
   // ---------------------------------------------------------
   // STATE, URL HASH SYNC & HAPTICS
   // ---------------------------------------------------------
@@ -554,17 +559,10 @@
 
   function getRolodexCards() {
     const cards = [
-      { id: 'r1', cat: 'savory', num: '01', tab: '01 · Party Dip', title: 'Spicy Garlic Amul Cheese Dip', desc: 'Emulsifier-rich Amul cheese stabilized with a quick maida roux, 2-min microwave, or cream hack.', color: '#d97706' },
-      { id: 'r2', cat: 'savory', num: '02', tab: '02 · Main Pasta', title: 'Elevated Pink Sauce Pasta', desc: 'Caramelized tomato-roux base finished with grated Amul cheese and starchy pasta water.', color: '#be123c' },
-      { id: 'r3', cat: 'savory', num: '03', tab: '03 · Café Toast', title: 'Ultimate Veggie Cheese Toast', desc: 'Anti-soggy pre-toast barrier, Amul creamy binder, cheddar-mozzarella crust & garlic-herb butter.', color: '#b45309' },
-      { id: 'r4', cat: 'savory', num: '04', tab: '04 · Crispy Skillet', title: 'Stuffed Cheesy Potato Rösti', desc: 'Step 1 osmosis salt-squeeze raw potato crust stuffed with a seasoned molten Amul cheese core.', color: '#15803d' },
-      { id: 'g1', cat: 'waffle', num: '05', tab: '05 · Compote', title: 'Spiced Citrus-Cranberry Compote', desc: 'Tart, glossy berry compote balanced with cold-pressed citrus and controlled pectin set.', color: '#8f1d2c' },
-      { id: 'g2', cat: 'waffle', num: '06', tab: '06 · Warm Glaze', title: 'Caramelized Apple-Cinnamon Sauce', desc: 'Precision 6 mm diced fruit reduced in cold-pressed juice, brown butter, and cinnamon.', color: '#b45d18' },
-      { id: 'g3', cat: 'waffle', num: '07', tab: '07 · Main Base', title: 'Crisp Belgian Waffles', desc: 'Light interiors and shattery deep-pocket crusts using lump preservation and wire-rack cooling.', color: '#a36810' },
-      { id: 'g4', cat: 'waffle', num: '08', tab: '08 · Pairing', title: 'Watermelon, Lime & Mint Cooler', desc: 'Bright, non-oxidized cold-pressed cooler engineered for zero pith bitterness.', color: '#1a7450' },
+      ...Object.keys(RECIPE_META).map(id => Object.assign({ id }, RECIPE_META[id])),
       ...state.customRecipes.map((cr, i) => ({
-        id: cr.id, cat: 'custom', num: 'C' + (i + 1), tab: cr.kicker || 'Custom Recipe',
-        title: cr.title, desc: cr.subtitle || 'Custom recipe saved in your studio.', color: cr.accent || '#7c3aed'
+        id: cr.id, cat: 'custom', num: 'C' + (i + 1), tab: escapeHtml(cr.kicker || 'Custom Recipe'),
+        title: escapeHtml(cr.title), desc: escapeHtml(cr.subtitle || 'Custom recipe saved in your studio.'), color: cr.accent || '#7c3aed'
       }))
     ];
     return cards.filter(c => {
@@ -577,7 +575,7 @@
     });
   }
 
-  function renderHubView() {
+  function buildRolodexStageAndIndex() {
     const cards = getRolodexCards();
     if (rolodexIdx >= cards.length) rolodexIdx = 0;
     if (rolodexIdx < 0) rolodexIdx = Math.max(0, cards.length - 1);
@@ -588,7 +586,7 @@
 
     let stageHtml = '';
     if (!active) {
-      stageHtml = `<div class="rolodex-card front-card"><p class="rolodex-front-desc" style="margin:0;">No recipes match "<strong>${rolodexQuery}</strong>". Clear the filter or add a new recipe.</p></div>`;
+      stageHtml = `<div class="rolodex-card front-card"><p class="rolodex-front-desc" style="margin:0;">No recipes match "<strong>${escapeHtml(rolodexQuery)}</strong>". Clear the filter or add a new recipe.</p></div>`;
     } else {
       const r = getRecipe(active.id);
       const p = calcRecipeProgress(active.id);
@@ -634,6 +632,12 @@
         <span>${c.num} · ${c.title}</span>
       </button>
     `).join('');
+
+    return { stageHtml, indexHtml };
+  }
+
+  function renderHubView() {
+    const { stageHtml, indexHtml } = buildRolodexStageAndIndex();
 
     const catBtns = [
       { id: 'all', label: `All (${8 + state.customRecipes.length})` },
@@ -932,41 +936,65 @@
     else if (state.view === 'ref') root.innerHTML = renderReferenceView();
     else root.innerHTML = renderRecipeView(state.view);
 
+    function bindRolodexStageAndIndex() {
+      const stage = document.getElementById('rolodex-stage');
+      const indexBox = document.querySelector('.rolodex-index');
+      if (!stage) return;
+      stage.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.openView)));
+      stage.querySelectorAll('[data-quick-cook]').forEach(b => b.addEventListener('click', () => {
+        switchView(b.dataset.quickCook);
+        openCookMode();
+      }));
+      stage.querySelectorAll('[data-rolodex-jump]').forEach(b => b.addEventListener('click', () => {
+        const target = parseInt(b.dataset.rolodexJump, 10) || 0;
+        rolodexDir = target >= rolodexIdx ? 'next' : 'prev';
+        rolodexIdx = target; vibrate(10); updateRolodexOnly(); rolodexDir = null;
+      }));
+      if (indexBox) {
+        indexBox.querySelectorAll('[data-rolodex-jump]').forEach(b => b.addEventListener('click', () => {
+          const target = parseInt(b.dataset.rolodexJump, 10) || 0;
+          rolodexDir = target >= rolodexIdx ? 'next' : 'prev';
+          rolodexIdx = target; vibrate(10); updateRolodexOnly(); rolodexDir = null;
+        }));
+      }
+      const rPrev = document.getElementById('rolodex-prev'), rNext = document.getElementById('rolodex-next');
+      if (rPrev) rPrev.addEventListener('click', () => flipRolodex(-1));
+      if (rNext) rNext.addEventListener('click', () => flipRolodex(1));
+    }
+
+    function updateRolodexOnly() {
+      const stage = document.getElementById('rolodex-stage');
+      const indexBox = document.querySelector('.rolodex-index');
+      if (!stage || !indexBox) return renderAll();
+      const { stageHtml, indexHtml } = buildRolodexStageAndIndex();
+      stage.innerHTML = stageHtml;
+      indexBox.innerHTML = indexHtml;
+      bindRolodexStageAndIndex();
+    }
+
     function flipRolodex(delta) {
       const c = getRolodexCards();
       if (!c.length) return;
       rolodexDir = delta > 0 ? 'next' : 'prev';
       rolodexIdx = (rolodexIdx + delta + c.length) % c.length;
       vibrate(10);
-      renderAll();
+      updateRolodexOnly();
       rolodexDir = null;
     }
 
     root.querySelectorAll('[data-open-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.openView)));
-    root.querySelectorAll('[data-quick-cook]').forEach(b => b.addEventListener('click', () => {
-      switchView(b.dataset.quickCook);
-      openCookMode();
-    }));
     root.querySelectorAll('[data-rolodex-cat]').forEach(b => b.addEventListener('click', () => {
-      rolodexCat = b.dataset.rolodexCat; rolodexIdx = 0; rolodexDir = 'next'; vibrate(10); renderAll(); rolodexDir = null;
-    }));
-    root.querySelectorAll('[data-rolodex-jump]').forEach(b => b.addEventListener('click', () => {
-      const target = parseInt(b.dataset.rolodexJump, 10) || 0;
-      rolodexDir = target >= rolodexIdx ? 'next' : 'prev';
-      rolodexIdx = target; vibrate(10); renderAll(); rolodexDir = null;
+      rolodexCat = b.dataset.rolodexCat; rolodexIdx = 0; rolodexDir = 'next'; vibrate(10);
+      root.querySelectorAll('[data-rolodex-cat]').forEach(btn => btn.classList.toggle('active', btn.dataset.rolodexCat === rolodexCat));
+      updateRolodexOnly(); rolodexDir = null;
     }));
     const rSearch = document.getElementById('rolodex-search');
     if (rSearch) {
       rSearch.addEventListener('input', (e) => {
-        const pos = e.target.selectionStart;
-        rolodexQuery = e.target.value; rolodexIdx = 0; rolodexDir = null; renderAll();
-        const el = document.getElementById('rolodex-search');
-        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        rolodexQuery = e.target.value; rolodexIdx = 0; rolodexDir = null; updateRolodexOnly();
       });
     }
-    const rPrev = document.getElementById('rolodex-prev'), rNext = document.getElementById('rolodex-next');
-    if (rPrev) rPrev.addEventListener('click', () => flipRolodex(-1));
-    if (rNext) rNext.addEventListener('click', () => flipRolodex(1));
+    bindRolodexStageAndIndex();
 
     const rStage = document.getElementById('rolodex-stage');
     if (rStage) {
@@ -1155,23 +1183,26 @@
       }
     });
     if (dirty) saveState();
-    const dock = document.getElementById('timer-dock');
-    const mobBar = document.getElementById('mobile-timer-bar');
     const chipsHtml = dockChips.join('');
-    dock.innerHTML = chipsHtml;
-    if (mobBar) {
-      mobBar.innerHTML = chipsHtml;
-      mobBar.classList.toggle('has-timers', dockChips.length > 0);
-    }
-    [dock, mobBar].filter(Boolean).forEach(container => {
-      container.querySelectorAll('[data-jump-tid]').forEach(chip => {
-        chip.addEventListener('click', () => {
-          const v = chip.dataset.jumpView, tid = chip.dataset.jumpTid;
-          if (state.view !== v) switchView(v);
-          setTimeout(() => { const el = document.querySelector(`.timer-module[data-tid="${tid}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 40);
+    if (chipsHtml !== lastDockHtml) {
+      lastDockHtml = chipsHtml;
+      const dock = document.getElementById('timer-dock');
+      const mobBar = document.getElementById('mobile-timer-bar');
+      dock.innerHTML = chipsHtml;
+      if (mobBar) {
+        mobBar.innerHTML = chipsHtml;
+        mobBar.classList.toggle('has-timers', dockChips.length > 0);
+      }
+      [dock, mobBar].filter(Boolean).forEach(container => {
+        container.querySelectorAll('[data-jump-tid]').forEach(chip => {
+          chip.addEventListener('click', () => {
+            const v = chip.dataset.jumpView, tid = chip.dataset.jumpTid;
+            if (state.view !== v) switchView(v);
+            setTimeout(() => { const el = document.querySelector(`.timer-module[data-tid="${tid}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 40);
+          });
         });
       });
-    });
+    }
   }, 250);
 
   // Recipe Manager Modal Wiring
@@ -1199,72 +1230,8 @@
       ['mgr-title','mgr-kicker','mgr-yield','mgr-sub','mgr-ings','mgr-prep','mgr-cook','mgr-tip'].forEach(id => { document.getElementById(id).value = ''; });
       saveBtn.textContent = '+ Add Recipe to Studio';
     }
-    document.getElementById('gist-id').value = state.gistId || '';
-    document.getElementById('gist-token').value = state.gistToken || '';
     mgrModal.classList.add('open');
   }
-
-  document.getElementById('gist-push').addEventListener('click', async () => {
-    const token = document.getElementById('gist-token').value.trim();
-    let gistId = document.getElementById('gist-id').value.trim();
-    if (!token) return showToast('Enter a GitHub Personal Access Token (gist scope).');
-    state.gistToken = token;
-    const syncPayload = JSON.stringify({
-      customRecipes: state.customRecipes,
-      customPresets: state.customPresets,
-      shopPicks: state.shopPicks,
-      shopChecked: state.shopChecked,
-      updatedAt: new Date().toISOString()
-    }, null, 2);
-    try {
-      const url = gistId ? `https://api.github.com/gists/${gistId}` : 'https://api.github.com/gists';
-      const method = gistId ? 'PATCH' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          description: 'Comfort Kitchen Studio Cloud Sync',
-          public: false,
-          files: { 'comfort-kitchen-sync.json': { content: syncPayload } }
-        })
-      });
-      if (!res.ok) throw new Error('GitHub API error ' + res.status);
-      const data = await res.json();
-      state.gistId = data.id;
-      document.getElementById('gist-id').value = data.id;
-      saveState();
-      showToast('Pushed to GitHub Gist! Save Gist ID on your other device.');
-    } catch (err) {
-      showToast('Cloud Push failed. Check token & Gist ID.');
-    }
-  });
-
-  document.getElementById('gist-pull').addEventListener('click', async () => {
-    const token = document.getElementById('gist-token').value.trim();
-    const gistId = document.getElementById('gist-id').value.trim();
-    if (!gistId) return showToast('Enter your Gist ID to pull from.');
-    state.gistId = gistId;
-    if (token) state.gistToken = token;
-    try {
-      const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-      const res = await fetch(`https://api.github.com/gists/${gistId}`, { headers });
-      if (!res.ok) throw new Error('GitHub API error ' + res.status);
-      const data = await res.json();
-      const file = data.files && data.files['comfort-kitchen-sync.json'];
-      if (!file || !file.content) throw new Error('Missing sync file');
-      const parsed = JSON.parse(file.content);
-      if (Array.isArray(parsed.customRecipes)) state.customRecipes = parsed.customRecipes;
-      if (parsed.customPresets) state.customPresets = Object.assign(state.customPresets, parsed.customPresets);
-      if (Array.isArray(parsed.shopPicks)) state.shopPicks = parsed.shopPicks;
-      if (parsed.shopChecked) state.shopChecked = parsed.shopChecked;
-      saveState();
-      renderAll();
-      mgrModal.classList.remove('open');
-      showToast('Pulled latest recipes & shopping list from Cloud!');
-    } catch (err) {
-      showToast('Cloud Pull failed. Check Gist ID & token.');
-    }
-  });
 
   document.getElementById('manage-btn').addEventListener('click', () => openManagerModal(null));
   document.getElementById('mgr-close').addEventListener('click', () => mgrModal.classList.remove('open'));
@@ -1391,8 +1358,12 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (cookModeOpen) return closeCookMode();
+      if (mgrModal.classList.contains('open')) { mgrModal.classList.remove('open'); return; }
+      if (shopModal.classList.contains('open')) { shopModal.classList.remove('open'); return; }
+    }
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-    if (e.key === 'Escape' && cookModeOpen) return closeCookMode();
     if (e.key === 'g' || e.key === 'G') return cookModeOpen ? closeCookMode() : openCookMode();
     if (state.view === 'hub' && !cookModeOpen && !mgrModal.classList.contains('open')) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {

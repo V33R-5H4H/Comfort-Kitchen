@@ -1041,5 +1041,16 @@ window.KITCHEN_DATA = (function() {
   }
 
 
-  return { AIDS, BUILTIN_VIEWS, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, fmtNum, buildBuiltinRecipe, buildCustomRecipe };
+  const RECIPE_META = {
+    r1: { cat: 'savory', num: '01', tab: '01 · Party Dip', title: 'Spicy Garlic Amul Cheese Dip', desc: 'Emulsifier-rich Amul cheese stabilized with a quick maida roux, 2-min microwave, or cream hack.', color: '#d97706' },
+    r2: { cat: 'savory', num: '02', tab: '02 · Main Pasta', title: 'Elevated Pink Sauce Pasta', desc: 'Caramelized tomato-roux base finished with grated Amul cheese and starchy pasta water.', color: '#be123c' },
+    r3: { cat: 'savory', num: '03', tab: '03 · Café Toast', title: 'Ultimate Veggie Cheese Toast', desc: 'Anti-soggy pre-toast barrier, Amul creamy binder, cheddar-mozzarella crust & garlic-herb butter.', color: '#b45309' },
+    r4: { cat: 'savory', num: '04', tab: '04 · Crispy Skillet', title: 'Stuffed Cheesy Potato Rösti', desc: 'Step 1 osmosis salt-squeeze raw potato crust stuffed with a seasoned molten Amul cheese core.', color: '#15803d' },
+    g1: { cat: 'waffle', num: '05', tab: '05 · Compote', title: 'Spiced Citrus-Cranberry Compote', desc: 'Tart, glossy berry compote balanced with cold-pressed citrus and controlled pectin set.', color: '#8f1d2c' },
+    g2: { cat: 'waffle', num: '06', tab: '06 · Warm Glaze', title: 'Caramelized Apple-Cinnamon Sauce', desc: 'Precision 6 mm diced fruit reduced in cold-pressed juice, brown butter, and cinnamon.', color: '#b45d18' },
+    g3: { cat: 'waffle', num: '07', tab: '07 · Main Base', title: 'Crisp Belgian Waffles', desc: 'Light interiors and shattery deep-pocket crusts using lump preservation and wire-rack cooling.', color: '#a36810' },
+    g4: { cat: 'waffle', num: '08', tab: '08 · Pairing', title: 'Watermelon, Lime & Mint Cooler', desc: 'Bright, non-oxidized cold-pressed cooler engineered for zero pith bitterness.', color: '#1a7450' }
+  };
+
+  return { AIDS, BUILTIN_VIEWS, RECIPE_META, DEFAULT_SELECTIONS, BUILTIN_PRESETS, OPTION_GROUPS, fmtNum, buildBuiltinRecipe, buildCustomRecipe };
 })();
